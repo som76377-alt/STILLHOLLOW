@@ -64,6 +64,15 @@ jobs:
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
           EOF
 
+      - name: Inspect supplied foliage archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://scripts/tools/inspect_foliage.gd 2>&1 | tee /tmp/foliage-assets.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Could not open Kenney foliage archive" /tmp/foliage-assets.log; then
+            exit 1
+          fi
+
       - name: Import and validate project
         shell: bash
         run: |
