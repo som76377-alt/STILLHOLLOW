@@ -42,7 +42,7 @@ jobs:
           with zipfile.ZipFile(apk) as z:
               html=z.read("assets/index.html")
           assert len(html) > 500_000, f"Game asset payload missing: only {len(html)} bytes"
-          assert html.count(b"data:image/png;base64") == 50
+          assert all((f'"{i}":"data:image/png;base64,').encode() in html for i in range(52, 102)), "Missing embedded Kenney sprite ID"
           assert b"__PHASER_RUNTIME__" not in html
           assert b'<script src="https://cdn.jsdelivr.net/npm/phaser' not in html
           assert b"Phaser 3.80.1 embedded" in html
