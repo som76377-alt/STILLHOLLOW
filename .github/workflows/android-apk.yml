@@ -1,4 +1,4 @@
-name: Build STILLHOLLOW Android APK
+name: Build STILLHOLLOW Phaser Android APK
 on:
   push:
     branches: [build/phaser-android-apk]
@@ -21,11 +21,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Install image tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Build self-contained Phaser game and inspect foliage
+        run: python tools/build_game.py
+      - name: Validate generated game
+        run: python -m unittest discover -s tests -v
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify the exported APK embeds the game and foliage
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk=Path("app/build/outputs/apk/debug/app-debug.apk")
+          with zipfile.ZipFile(apk) as z:
+              html=z.read("assets/index.html")
+          assert len(html) > 500_000, f"Game asset payload missing: only {len(html)} bytes"
+          assert html.count(b"data:image/png;base64") == 50
+          assert b"walk_right" in html and b"CHUNK_RADIUS=1" in html
+          print(f"Verified APK embeds complete single-file game ({len(html):,} bytes, 50 Kenney shaded images).")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: STILLHOLLOW-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STILLHOLLOW-Kenney-foliage-preview
+          path: build/kenney-shaded-foliage-preview.png
           if-no-files-found: error
           retention-days: 30
