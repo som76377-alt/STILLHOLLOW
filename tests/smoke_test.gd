@@ -3,25 +3,33 @@ extends SceneTree
 func _initialize() -> void:
 	call_deferred("_run_smoke_test")
 
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
+
 func _run_smoke_test() -> void:
+	if root.get_node_or_null("SaveStore") == null:
+		_fail("Smoke test failed: SaveStore autoload did not initialise.")
+		return
+	if root.get_node_or_null("SessionClock") == null:
+		_fail("Smoke test failed: SessionClock autoload did not initialise.")
+		return
 	var packed := load("res://scenes/app_root.tscn") as PackedScene
 	if packed == null:
-		push_error("Smoke test failed: main scene could not be loaded.")
-		quit(1)
+		_fail("Smoke test failed: main scene could not be loaded.")
 		return
 	var app := packed.instantiate()
 	root.add_child(app)
 	await process_frame
-	if not app.has_method("show_page"):
-		push_error("Smoke test failed: app root does not expose navigation.")
-		quit(1)
+	if not app.has_method("show_page") or not app.has_method("get_active_screen"):
+		_fail("Smoke test failed: app root navigation API is missing.")
 		return
 	for page in ["Home", "Quests", "Records", "Collection", "Profile", "Quiz", "Session"]:
 		app.call("show_page", page)
 		await process_frame
-		if app.get_child_count() < 2:
-			push_error("Smoke test failed while switching to: " + page)
-			quit(1)
+		var active: Control = app.call("get_active_screen")
+		if active == null or active.get_script() == null:
+			_fail("Smoke test failed: screen did not instantiate: " + page)
 			return
-	print("STILLHOLLOW smoke test passed: scene loaded and all screen modules instantiated.")
+	print("STILLHOLLOW smoke test passed: autoloads and all seven screen modules are live.")
 	quit(0)

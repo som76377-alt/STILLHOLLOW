@@ -98,8 +98,8 @@ func clear_active_session() -> void:
 	save()
 
 func add_session_record(duration_seconds: int) -> Dictionary:
-	var safe_duration := max(0, duration_seconds)
-	var record := {
+	var safe_duration: int = maxi(0, duration_seconds)
+	var record: Dictionary = {
 		"id": str(Time.get_ticks_usec()),
 		"duration_seconds": safe_duration,
 		"finished_at": Time.get_datetime_string_from_system(true),
@@ -108,22 +108,22 @@ func add_session_record(duration_seconds: int) -> Dictionary:
 	var records: Array = get_records().duplicate(true)
 	records.push_front(record)
 	_data["records"] = records
-	_data["coins"] = get_coins() + max(1, int(safe_duration / 600))
-	_data["experience"] = get_experience() + max(1, int(safe_duration / 60))
+	_data["coins"] = get_coins() + maxi(1, int(safe_duration / 600))
+	_data["experience"] = get_experience() + maxi(1, int(safe_duration / 60))
 	save()
 	return record
 
 func add_quiz_result(correct: int, total: int) -> void:
 	var attempts: Array = get_quiz_attempts().duplicate(true)
 	attempts.push_front({
-		"correct": max(0, correct),
-		"total": max(0, total),
+		"correct": maxi(0, correct),
+		"total": maxi(0, total),
 		"finished_at": Time.get_datetime_string_from_system(true),
 		"timestamp": int(Time.get_unix_time_from_system())
 	})
 	_data["quiz_attempts"] = attempts
-	_data["experience"] = get_experience() + max(2, correct * 3)
-	_data["coins"] = get_coins() + max(1, correct)
+	_data["experience"] = get_experience() + maxi(2, correct * 3)
+	_data["coins"] = get_coins() + maxi(1, correct)
 	save()
 
 func unlock_item(item_id: String) -> void:

@@ -40,8 +40,8 @@ func _ready() -> void:
 	else:
 		for attempt in attempts:
 			if attempt is Dictionary:
-				var total := int(attempt.get("total", 0))
-				var correct := int(attempt.get("correct", 0))
+				var total: int = int(attempt.get("total", 0))
+				var correct: int = int(attempt.get("correct", 0))
 				var row := UI.card()
 				var column := VBoxContainer.new()
 				UI.configure_column(column, 4)
@@ -67,7 +67,7 @@ func _record_card(record: Dictionary) -> Control:
 	return panel
 
 func _format_time(seconds: int) -> String:
-	var safe := max(0, seconds)
+	var safe: int = maxi(0, seconds)
 	var hours := int(safe / 3600)
 	var minutes := int((safe % 3600) / 60)
 	if hours > 0:

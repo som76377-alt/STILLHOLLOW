@@ -65,10 +65,19 @@ jobs:
           EOF
 
       - name: Import and validate project
+        shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --quit
-          godot --headless --path . --script res://tests/smoke_test.gd
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" /tmp/godot-import.log; then
+            echo "Godot import reported script errors."
+            exit 1
+          fi
+          godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee /tmp/godot-smoke.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload|Smoke test failed" /tmp/godot-smoke.log; then
+            echo "Godot smoke test reported runtime or script errors."
+            exit 1
+          fi
 
       - name: Export debug APK
         run: |

@@ -38,7 +38,6 @@ func _build_shell() -> void:
 	var shell := VBoxContainer.new()
 	UI.configure_column(shell, 12)
 	margins.add_child(shell)
-
 	shell.add_child(_build_header())
 
 	var scroll := ScrollContainer.new()
@@ -52,7 +51,6 @@ func _build_shell() -> void:
 	_screen_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_screen_content.add_theme_constant_override("separation", 14)
 	scroll.add_child(_screen_content)
-
 	shell.add_child(_build_navigation())
 
 func _build_header() -> Control:
@@ -66,13 +64,11 @@ func _build_header() -> Control:
 	emblem.custom_minimum_size = Vector2(30, 0)
 	emblem.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(emblem)
-
 	var title_column := VBoxContainer.new()
 	title_column.add_theme_constant_override("separation", 0)
 	row.add_child(title_column)
 	title_column.add_child(UI.label("STILLHOLLOW", 17, UI.INK, true))
 	title_column.add_child(UI.caption("A little progress, every day"))
-
 	UI.add_spacer(row)
 
 	var status := VBoxContainer.new()
@@ -110,7 +106,6 @@ func show_page(page: String) -> void:
 		return
 	for child in _screen_content.get_children():
 		child.queue_free()
-
 	var screen: Control
 	match page:
 		"Home":
@@ -129,12 +124,16 @@ func show_page(page: String) -> void:
 			screen = ProfileScreen.new()
 		_:
 			screen = HomeScreen.new()
-
 	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_screen_content.add_child(screen)
 	_connect_screen(screen)
 	_refresh_header()
 	_refresh_navigation()
+
+func get_active_screen() -> Control:
+	if _screen_content == null or _screen_content.get_child_count() == 0:
+		return null
+	return _screen_content.get_child(0) as Control
 
 func _connect_screen(screen: Control) -> void:
 	if screen.has_signal("start_requested"):
