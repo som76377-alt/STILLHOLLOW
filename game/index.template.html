@@ -25,7 +25,12 @@ const HERO_DATA="data:image/webp;base64,__HERO_DATA__";
 const GRASS=[52,53,54,55,56,57,60,62,63,64,65,66,67,68,69,75];
 const FLOWERS=[61,71,72,73,77,92,93];
 const BUSHES=[84,85,86,87,88,89,90,91,94,95,96,97,98,99,100,101];
-const TREE_CANOPY=[94,95,96,97,98,99,100,101];
+const TREE_CANOPY=[90,91];
+const TREE_LEAVES=[84,85,86,87,88,89];
+const GRASS_TINTS=[0x477b43,0x5b9149,0x75a94f,0x3d7044,0x86ad55,0x648e4b];
+const BUSH_TINTS=[0x315b35,0x3b683b,0x456f3e,0x4e7a45];
+const TREE_TINTS=[0x294f32,0x315b35,0x38653a,0x426f3e];
+const FLOWER_TINTS=[0xf0d477,0xe6a6bb,0xf2e6c5,0xc6a0d9,0xe9b4a0];
 const hash=(x,y,s=0)=>{let n=Math.imul((x|0)^Math.imul(s+1,0x45d9f3b),374761393)+Math.imul((y|0)+s*31,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
 const iso=(u,v)=>({x:(u-v)*HALF_W,y:(u+v)*TILE_H/2});
 const toGrid=(x,y)=>({u:x/TILE_W+y/TILE_H,v:y/TILE_H-x/TILE_W});
@@ -116,8 +121,9 @@ own(chunk,obj){chunk.objects.push(obj);return obj}
 addFoliage(chunk,id,x,y,height,seed,kind="grass"){
 const key="fol_"+id,tex=this.textures.get(key);if(!tex)return null;
 const src=tex.getSourceImage(),scale=height/src.height;
-const s=this.own(chunk,this.add.image(x,y,key).setOrigin(.5,1).setScale(scale).setRotation((hash(seed,4,1)-.5)*.16).setAlpha(.9+hash(seed,4,2)*.1));
-s.setDepth(y+3);if(kind==="grass")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});return s;
+const tint=kind==="tree"?pick(TREE_TINTS,hash(seed,8,1)):kind==="bush"?pick(BUSH_TINTS,hash(seed,8,2)):kind==="flower"?pick(FLOWER_TINTS,hash(seed,8,3)):pick(GRASS_TINTS,hash(seed,8,4));
+const s=this.own(chunk,this.add.image(x,y,key).setOrigin(.5,1).setScale(scale).setTint(tint).setRotation((hash(seed,4,1)-.5)*.16).setAlpha(.9+hash(seed,4,2)*.1));
+s.setDepth(y+3);if(kind!=="tree")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});return s;
 }
 addGrassPatch(chunk,u,v,cx,cy,seed){
 const members=3+Math.floor(hash(u,v,seed+10)*3);
@@ -130,7 +136,7 @@ this.addFoliage(chunk,id,cx+ox,cy+oy,h,seed+j,"grass");
 }
 if(hash(u,v,seed+40)>.80){
 const flower=pick(FLOWERS,hash(u,v,seed+41));
-this.addFoliage(chunk,flower,cx+(hash(u,v,seed+42)-.5)*30,cy-8+hash(u,v,seed+43)*8,20+hash(u,v,seed+44)*13,seed+45,"grass");
+this.addFoliage(chunk,flower,cx+(hash(u,v,seed+42)-.5)*30,cy-8+hash(u,v,seed+43)*8,20+hash(u,v,seed+44)*13,seed+45,"flower");
 }
 }
 addBush(chunk,u,v,x,y,seed){
@@ -146,10 +152,10 @@ if(nearStart)return;
 const shade=this.own(chunk,this.add.ellipse(x,y+4,112,29,0x07150d,.24).setDepth(y-1));
 const trunk=this.own(chunk,this.add.image(x,y+7,"tree_trunk").setOrigin(.5,1).setScale(.68+hash(u,v,seed)*.32).setDepth(y));
 const main=pick(TREE_CANOPY,hash(u,v,seed+1));
-this.addFoliage(chunk,main,x,y-7,116+hash(u,v,seed+2)*36,seed+3,"tree").setDepth(y+2);
-for(let j=0;j<3;j++){
-const id=pick(TREE_CANOPY,hash(u+j,v-j,seed+4+j));
-this.addFoliage(chunk,id,x+(hash(u+j,v,seed+10)-.5)*52,y-32+hash(u,v+j,seed+11)*35,53+hash(u+j,v,seed+12)*27,seed+20+j,"tree").setDepth(y+2.2+j*.01);
+this.addFoliage(chunk,main,x,y-7,132+hash(u,v,seed+2)*34,seed+3,"tree").setDepth(y+2);
+for(let j=0;j<5;j++){
+const id=pick(TREE_LEAVES,hash(u+j,v-j,seed+4+j));
+this.addFoliage(chunk,id,x+(hash(u+j,v,seed+10)-.5)*82,y-38+hash(u,v+j,seed+11)*34,44+hash(u+j,v,seed+12)*26,seed+20+j,"tree").setDepth(y+2.2+j*.01);
 }
 }
 makeChunk(cx,cy){
