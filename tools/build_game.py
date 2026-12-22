@@ -6,7 +6,9 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "assets" / "kenney_foliage-sprites.zip"
 HERO_B64 = ROOT / "assets" / "hero_walksheet.webp.b64"
-TEMPLATE = ROOT / "game" / "index.template.html"\nPHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
+TEMPLATE = ROOT / "game" / "index.template.html"
+PHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
+PHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
 OUTPUT = ROOT / "app" / "src" / "main" / "assets" / "index.html"
 PREVIEW = ROOT / "build" / "kenney-shaded-foliage-preview.png"
 
@@ -38,8 +40,8 @@ def make_preview(images: dict[int, Image.Image]) -> None:
     canvas.save(PREVIEW, optimize=True)
 
 def main() -> None:
-    if not ARCHIVE.is_file() or not HERO_B64.is_file() or not TEMPLATE.is_file():
-        raise SystemExit("Missing foliage archive, explorer sprite sheet, or HTML template.")
+    if not ARCHIVE.is_file() or not HERO_B64.is_file() or not TEMPLATE.is_file() or not PHASER_JS.is_file():
+        raise SystemExit("Missing foliage archive, explorer sprite sheet, HTML template, or installed Phaser 3.80.1 runtime. Run npm install first.")
     embedded: dict[str, str] = {}
     previews: dict[int, Image.Image] = {}
     with zipfile.ZipFile(ARCHIVE) as zf:
@@ -62,6 +64,8 @@ def main() -> None:
     if hero_bytes[:4] != b"RIFF" or hero_bytes[8:12] != b"WEBP" or avatar.size != (128, 200):
         raise SystemExit(f"Explorer sprite sheet has unexpected format or dimensions: {avatar.format}, {avatar.size}")
     html = TEMPLATE.read_text(encoding="utf-8")
+    phaser_runtime = PHASER_JS.read_text(encoding="utf-8")
+    html = html.replace("__PHASER_RUNTIME__", phaser_runtime)
     html = html.replace("__FOLIAGE_DATA__", json.dumps(embedded, separators=(",", ":")))
     html = html.replace("__HERO_DATA__", hero)
     if "__PHASER_RUNTIME__" in html or "__FOLIAGE_DATA__" in html or "__HERO_DATA__" in html:
