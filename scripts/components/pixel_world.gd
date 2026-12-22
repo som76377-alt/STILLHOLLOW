@@ -1,13 +1,12 @@
 extends Control
 
-# The Kenney pack is kept as one source archive in assets/. ZIPReader lets the
-# game load only the small set of foliage silhouettes it needs at runtime.
+# Load the original Kenney transparent foliage masks directly from the
+# committed ZIP. This avoids duplicate extracted assets in the repository.
 const FOLIAGE_ARCHIVE := "res://assets/kenney_foliage-sprites.zip"
 const DESIGN_SIZE := Vector2(960.0, 420.0)
 const GRASS_IDS := [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 24]
 const FLOWER_IDS := [10, 20, 21, 22, 26, 41, 42]
 const SHRUB_IDS := [33, 34, 35, 36, 37, 38, 39, 40, 43, 44, 45, 46, 47, 48]
-
 const GRASS_PALETTE := [
 	Color("#477b43"), Color("#5b9149"), Color("#75a94f"),
 	Color("#8dbb5d"), Color("#3d7044"), Color("#a1bd68"),
@@ -32,8 +31,6 @@ func _ready() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	# A repeating horizontal drift makes the meadow feel continuous rather
-	# than like a single static illustration.
 	_phase = fposmod(_phase + delta * 18.0, 1200.0)
 	queue_redraw()
 
@@ -48,18 +45,17 @@ func get_asset_error() -> String:
 
 func _load_foliage() -> void:
 	var archive := ZIPReader.new()
-	var error := archive.open(FOLIAGE_ARCHIVE)
-	if error != OK:
-		_load_error = "Could not open foliage archive (%s)." % error_string(error)
+	var open_error := archive.open(FOLIAGE_ARCHIVE)
+	if open_error != OK:
+		_load_error = "Could not open foliage archive (%s)." % error_string(open_error)
 		push_warning(_load_error)
 		return
-
-	var required: Array[int] = []
+	var required: Array = []
 	required.append_array(GRASS_IDS)
 	required.append_array(FLOWER_IDS)
 	required.append_array(SHRUB_IDS)
 	for sprite_id in required:
-		var member := "PNG/Flat/sprite_%04d.png" % sprite_id
+		var member := "PNG/Flat/sprite_%04d.png" % int(sprite_id)
 		var bytes := archive.read_file(member)
 		if bytes.is_empty():
 			continue
@@ -70,7 +66,7 @@ func _load_foliage() -> void:
 		if used.size.x <= 0 or used.size.y <= 0:
 			continue
 		var cropped := source.get_region(used)
-		_textures[sprite_id] = ImageTexture.create_from_image(cropped)
+		_textures[int(sprite_id)] = ImageTexture.create_from_image(cropped)
 	_asset_count = _textures.size()
 	archive.close()
 	if _asset_count < 20:
@@ -81,8 +77,6 @@ func _draw() -> void:
 	var sx := size.x / DESIGN_SIZE.x
 	var sy := size.y / DESIGN_SIZE.y
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, sy))
-
-	# Distant sky, rolling hills and layered meadow floor.
 	draw_rect(Rect2(Vector2.ZERO, DESIGN_SIZE), Color("#a9c8b0"))
 	draw_rect(Rect2(0, 0, 960, 170), Color("#b9d1b9"))
 	draw_circle(Vector2(790, 82), 34, Color("#f0d99b"))
@@ -100,8 +94,6 @@ func _draw() -> void:
 	], Color("#6d9464"))
 	draw_rect(Rect2(0, 226, 960, 194), Color("#60834f"))
 	draw_rect(Rect2(0, 286, 960, 134), Color("#527746"))
-
-	# Subtle meadow bands create depth without a hard tiled ground edge.
 	_polygon([
 		Vector2(0, 274), Vector2(210, 248), Vector2(420, 279),
 		Vector2(650, 250), Vector2(960, 276), Vector2(960, 420),
@@ -112,19 +104,15 @@ func _draw() -> void:
 		Vector2(690, 316), Vector2(960, 346), Vector2(960, 420),
 		Vector2(0, 420)
 	], Color("#476f42"))
-
 	_draw_far_grass()
 	_draw_shrubs()
 	_draw_mid_grass()
 	_draw_flowers()
 	_draw_foreground_grass()
-
-	# A few fine ground highlights keep the floor from reading as a flat block.
 	for i in range(34):
 		var x := fposmod(float(i * 83) - _phase * 0.72, 1010.0) - 25.0
 		var y := 300.0 + float((i * 47) % 112)
 		draw_line(Vector2(x, y), Vector2(x + 9.0, y - 2.0), Color(0.76, 0.81, 0.48, 0.24), 2.0)
-
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_far_grass() -> void:
@@ -134,7 +122,7 @@ func _draw_far_grass() -> void:
 		var sprite_id: int = GRASS_IDS[(i * 7 + 2) % GRASS_IDS.size()]
 		var scale_value := 0.105 + float((i * 13) % 7) * 0.008
 		var tint: Color = GRASS_PALETTE[(i * 3) % GRASS_PALETTE.size()]
-		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint, 0.0)
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
 func _draw_shrubs() -> void:
 	for i in range(18):
@@ -143,7 +131,7 @@ func _draw_shrubs() -> void:
 		var sprite_id: int = SHRUB_IDS[(i * 5 + 1) % SHRUB_IDS.size()]
 		var scale_value := 0.13 + float((i * 11) % 5) * 0.018
 		var tint := Color("#477448") if i % 2 == 0 else Color("#60894d")
-		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint, 0.0)
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
 func _draw_mid_grass() -> void:
 	for i in range(94):
@@ -152,7 +140,7 @@ func _draw_mid_grass() -> void:
 		var sprite_id: int = GRASS_IDS[(i * 11 + 5) % GRASS_IDS.size()]
 		var scale_value := 0.14 + float((i * 17) % 8) * 0.012
 		var tint: Color = GRASS_PALETTE[(i * 5 + 1) % GRASS_PALETTE.size()]
-		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint, 0.0)
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
 func _draw_flowers() -> void:
 	for i in range(31):
@@ -161,7 +149,7 @@ func _draw_flowers() -> void:
 		var sprite_id: int = FLOWER_IDS[(i * 3 + 1) % FLOWER_IDS.size()]
 		var scale_value := 0.105 + float((i * 7) % 5) * 0.012
 		var tint: Color = FLOWER_PALETTE[i % FLOWER_PALETTE.size()]
-		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint, 0.0)
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
 func _draw_foreground_grass() -> void:
 	for i in range(82):
@@ -170,18 +158,15 @@ func _draw_foreground_grass() -> void:
 		var sprite_id: int = GRASS_IDS[(i * 9 + 3) % GRASS_IDS.size()]
 		var scale_value := 0.19 + float((i * 19) % 9) * 0.014
 		var tint: Color = GRASS_PALETTE[(i * 7 + 3) % GRASS_PALETTE.size()]
-		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint, 0.0)
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
-func _draw_sprite(sprite_id: int, ground_position: Vector2, scale_value: float, tint: Color, rotation: float) -> void:
+func _draw_sprite(sprite_id: int, ground_position: Vector2, scale_value: float, tint: Color) -> void:
 	var texture := _textures.get(sprite_id) as Texture2D
 	if texture == null:
 		return
 	var texture_size := texture.get_size() * scale_value
 	var position := ground_position - Vector2(texture_size.x * 0.5, texture_size.y)
-	var destination := Rect2(position, texture_size)
-	draw_set_transform(ground_position, rotation, Vector2.ONE)
-	draw_texture_rect(texture, Rect2(-texture_size.x * 0.5, -texture_size.y, texture_size.x, texture_size.y), false, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_texture_rect(texture, Rect2(position, texture_size), false, tint)
 
 func _polygon(points: Array[Vector2], color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array(points), color)
