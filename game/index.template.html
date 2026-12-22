@@ -35,7 +35,7 @@ class Meadow extends Phaser.Scene{
 constructor(){super("meadow");this.chunks={};this.swayers=[];this.target=null;this.joy={x:0,y:0,active:false,pointerId:null};this.clock=0;this.direction=0;this.lastChunkX=99999;this.lastChunkY=99999}
 preload(){
 for(const id of Object.keys(FOLIAGE_DATA))this.load.image("fol_"+id,FOLIAGE_DATA[id]);
-this.load.spritesheet("hero",HERO_DATA,{frameWidth:48,frameHeight:74});
+this.load.spritesheet("hero",HERO_DATA,{frameWidth:32,frameHeight:50});
 }
 create(){
 this.makeGroundTextures();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
@@ -45,7 +45,7 @@ this.anims.create({key:"walk_right",frames:this.anims.generateFrameNumbers("hero
 this.anims.create({key:"walk_up",frames:this.anims.generateFrameNumbers("hero",{start:12,end:15}),frameRate:10,repeat:-1});
 this.player={u:0,v:0,vx:0,vy:0};
 this.playerShadow=this.add.ellipse(0,0,34,13,0x07140d,.48).setDepth(5);
-this.hero=this.add.image(0,0,"hero").setOrigin(.5,.91).setScale(1.72).setDepth(6);
+this.hero=this.add.image(0,0,"hero").setOrigin(.5,.91).setScale(2.05).setDepth(6);
 this.lanternGlow=this.add.circle(0,0,42,0xffc45e,.12).setBlendMode(Phaser.BlendModes.ADD).setDepth(7);
 this.lantern=this.add.image(0,0,"lantern").setOrigin(.5,.5).setScale(.72).setDepth(8);
 this.buildChunkRing(true);this.buildJoystick();
