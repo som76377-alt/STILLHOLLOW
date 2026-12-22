@@ -1,88 +1,172 @@
 extends Control
 
+# Load the original Kenney transparent foliage masks directly from the
+# committed ZIP. This avoids duplicate extracted assets in the repository.
+const FOLIAGE_ARCHIVE := "res://assets/kenney_foliage-sprites.zip"
+const DESIGN_SIZE := Vector2(960.0, 420.0)
+const GRASS_IDS := [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 24]
+const FLOWER_IDS := [10, 20, 21, 22, 26, 41, 42]
+const SHRUB_IDS := [33, 34, 35, 36, 37, 38, 39, 40, 43, 44, 45, 46, 47, 48]
+const GRASS_PALETTE := [
+	Color("#477b43"), Color("#5b9149"), Color("#75a94f"),
+	Color("#8dbb5d"), Color("#3d7044"), Color("#a1bd68"),
+	Color("#648e4b"), Color("#c0c77a")
+]
+const FLOWER_PALETTE := [
+	Color("#f0d98b"), Color("#e9b5a0"), Color("#f4e9c4"),
+	Color("#d9a8bd"), Color("#e6c66e")
+]
+
+var _textures: Dictionary = {}
 var _phase := 0.0
+var _asset_count := 0
+var _load_error := ""
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(0, 258)
+	custom_minimum_size = Vector2(0, 270)
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_load_foliage()
+	queue_redraw()
 
 func _process(delta: float) -> void:
-	_phase += delta
-	if _phase >= 0.35:
-		_phase = 0.0
-		queue_redraw()
+	_phase = fposmod(_phase + delta * 18.0, 1200.0)
+	queue_redraw()
+
+func is_grassland_ready() -> bool:
+	return _asset_count >= 20 and _load_error.is_empty()
+
+func get_loaded_asset_count() -> int:
+	return _asset_count
+
+func get_asset_error() -> String:
+	return _load_error
+
+func _load_foliage() -> void:
+	var archive := ZIPReader.new()
+	var open_error := archive.open(FOLIAGE_ARCHIVE)
+	if open_error != OK:
+		_load_error = "Could not open foliage archive (%s)." % error_string(open_error)
+		push_warning(_load_error)
+		return
+	var required: Array = []
+	required.append_array(GRASS_IDS)
+	required.append_array(FLOWER_IDS)
+	required.append_array(SHRUB_IDS)
+	for sprite_id in required:
+		var member := "PNG/Flat/sprite_%04d.png" % int(sprite_id)
+		var bytes := archive.read_file(member)
+		if bytes.is_empty():
+			continue
+		var source := Image.new()
+		if source.load_png_from_buffer(bytes) != OK:
+			continue
+		var used := source.get_used_rect()
+		if used.size.x <= 0 or used.size.y <= 0:
+			continue
+		var cropped := source.get_region(used)
+		_textures[int(sprite_id)] = ImageTexture.create_from_image(cropped)
+	_asset_count = _textures.size()
+	archive.close()
+	if _asset_count < 20:
+		_load_error = "Only %d foliage sprites could be loaded." % _asset_count
+		push_warning(_load_error)
 
 func _draw() -> void:
-	var sx := size.x / 480.0
-	var sy := size.y / 258.0
+	var sx := size.x / DESIGN_SIZE.x
+	var sy := size.y / DESIGN_SIZE.y
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, sy))
-	_px(0, 0, 480, 258, Color("#7c9b8a"))
-	_px(0, 0, 480, 112, Color("#8eaa96"))
-	_px(0, 112, 480, 45, Color("#b6b88d"))
-	_px(0, 157, 480, 101, Color("#647d58"))
-	# Distant hills
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 128), Vector2(64, 66), Vector2(126, 121), Vector2(194, 72), Vector2(278, 137), Vector2(354, 82), Vector2(480, 132), Vector2(480, 190), Vector2(0, 190)]), Color("#547868"))
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 150), Vector2(88, 108), Vector2(163, 153), Vector2(248, 103), Vector2(332, 157), Vector2(403, 112), Vector2(480, 157), Vector2(480, 206), Vector2(0, 206)]), Color("#6f8a68"))
-	# Pixel clouds and sun
-	_px(54, 35, 24, 8, Color("#e0ddbd"))
-	_px(43, 43, 48, 8, Color("#e0ddbd"))
-	_px(332, 42, 34, 8, Color("#e0ddbd"))
-	_px(322, 50, 54, 8, Color("#e0ddbd"))
-	_px(402, 25, 27, 27, Color("#e6c783"))
-	_px(396, 21, 39, 8, Color("#e6c783"))
-	_px(409, 52, 24, 8, Color("#e6c783"))
-	# Ground layers and path
-	_px(0, 177, 480, 81, Color("#526e4e"))
-	_px(0, 192, 480, 66, Color("#405e48"))
-	draw_colored_polygon(PackedVector2Array([Vector2(195, 258), Vector2(232, 189), Vector2(277, 189), Vector2(326, 258)]), Color("#b4a477"))
-	_px(218, 219, 55, 10, Color("#c5b58a"))
-	_px(210, 240, 75, 8, Color("#c5b58a"))
-	# Cottage
-	draw_colored_polygon(PackedVector2Array([Vector2(65, 159), Vector2(118, 113), Vector2(175, 159)]), Color("#765242"))
-	_px(77, 158, 80, 53, Color("#dfc995"))
-	_px(88, 169, 17, 18, Color("#78928a"))
-	_px(128, 169, 17, 18, Color("#78928a"))
-	_px(111, 185, 19, 26, Color("#81583d"))
-	_px(92, 173, 9, 5, Color("#d7e1c6"))
-	_px(132, 173, 9, 5, Color("#d7e1c6"))
-	_px(103, 151, 28, 7, Color("#a16d50"))
-	# Trees at both edges
-	_tree(24, 141, 0.9)
-	_tree(418, 135, 1.1)
-	_tree(370, 169, 0.72)
-	_tree(181, 178, 0.58)
-	# Shrubs, flowers and stepping stones
-	_px(22, 205, 43, 15, Color("#42684b"))
-	_px(345, 202, 58, 16, Color("#456c4d"))
-	_px(44, 203, 7, 7, Color("#d8c786"))
-	_px(380, 199, 7, 7, Color("#d8c786"))
-	_px(310, 225, 6, 6, Color("#e8d49a"))
-	_px(155, 225, 7, 7, Color("#d6a27b"))
-	# Little character
-	var bob := int(sin(_phase * 2.0) * 2.0)
-	_px(250, 178 + bob, 25, 22, Color("#473c35"))
-	_px(253, 161 + bob, 19, 19, Color("#e8c79c"))
-	_px(249, 156 + bob, 27, 8, Color("#a65f4e"))
-	_px(250, 154 + bob, 25, 5, Color("#d18b64"))
-	_px(258, 167 + bob, 3, 3, Color("#463b34"))
-	_px(267, 167 + bob, 3, 3, Color("#463b34"))
-	_px(249, 187 + bob, 9, 13, Color("#799c7a"))
-	_px(265, 187 + bob, 9, 13, Color("#799c7a"))
-	_px(250, 198 + bob, 7, 7, Color("#59483c"))
-	_px(266, 198 + bob, 7, 7, Color("#59483c"))
-	# Warm window lights
-	_px(91, 174, 10, 7, Color("#f0d59a"))
-	_px(132, 174, 10, 7, Color("#f0d59a"))
+	draw_rect(Rect2(Vector2.ZERO, DESIGN_SIZE), Color("#a9c8b0"))
+	draw_rect(Rect2(0, 0, 960, 170), Color("#b9d1b9"))
+	draw_circle(Vector2(790, 82), 34, Color("#f0d99b"))
+	_polygon([
+		Vector2(0, 206), Vector2(105, 126), Vector2(220, 193),
+		Vector2(356, 112), Vector2(500, 199), Vector2(650, 128),
+		Vector2(790, 190), Vector2(900, 116), Vector2(960, 158),
+		Vector2(960, 300), Vector2(0, 300)
+	], Color("#789d78"))
+	_polygon([
+		Vector2(0, 235), Vector2(140, 174), Vector2(265, 232),
+		Vector2(400, 166), Vector2(545, 236), Vector2(690, 178),
+		Vector2(830, 238), Vector2(960, 190), Vector2(960, 330),
+		Vector2(0, 330)
+	], Color("#6d9464"))
+	draw_rect(Rect2(0, 226, 960, 194), Color("#60834f"))
+	draw_rect(Rect2(0, 286, 960, 134), Color("#527746"))
+	_polygon([
+		Vector2(0, 274), Vector2(210, 248), Vector2(420, 279),
+		Vector2(650, 250), Vector2(960, 276), Vector2(960, 420),
+		Vector2(0, 420)
+	], Color("#668a4d"))
+	_polygon([
+		Vector2(0, 337), Vector2(210, 315), Vector2(430, 347),
+		Vector2(690, 316), Vector2(960, 346), Vector2(960, 420),
+		Vector2(0, 420)
+	], Color("#476f42"))
+	_draw_far_grass()
+	_draw_shrubs()
+	_draw_mid_grass()
+	_draw_flowers()
+	_draw_foreground_grass()
+	for i in range(34):
+		var x := fposmod(float(i * 83) - _phase * 0.72, 1010.0) - 25.0
+		var y := 300.0 + float((i * 47) % 112)
+		draw_line(Vector2(x, y), Vector2(x + 9.0, y - 2.0), Color(0.76, 0.81, 0.48, 0.24), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _px(x: float, y: float, w: float, h: float, color: Color) -> void:
-	draw_rect(Rect2(x, y, w, h), color)
+func _draw_far_grass() -> void:
+	for i in range(72):
+		var x := fposmod(float(i * 97) - _phase * 0.38, 1030.0) - 35.0
+		var y := 194.0 + float((i * 31) % 72)
+		var sprite_id: int = GRASS_IDS[(i * 7 + 2) % GRASS_IDS.size()]
+		var scale_value := 0.105 + float((i * 13) % 7) * 0.008
+		var tint: Color = GRASS_PALETTE[(i * 3) % GRASS_PALETTE.size()]
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
 
-func _tree(x: float, y: float, scale_value: float) -> void:
-	var s := scale_value
-	_px(x + 16.0 * s, y + 28.0 * s, 10.0 * s, 32.0 * s, Color("#674d3c"))
-	_px(x + 2.0 * s, y + 8.0 * s, 38.0 * s, 28.0 * s, Color("#385e49"))
-	_px(x + 9.0 * s, y, 27.0 * s, 27.0 * s, Color("#4d7656"))
-	_px(x, y + 23.0 * s, 42.0 * s, 19.0 * s, Color("#456b50"))
-	_px(x + 8.0 * s, y + 8.0 * s, 7.0 * s, 7.0 * s, Color("#6e9164"))
+func _draw_shrubs() -> void:
+	for i in range(18):
+		var x := fposmod(float(i * 173) - _phase * 0.62, 1120.0) - 70.0
+		var y := 250.0 + float((i * 29) % 95)
+		var sprite_id: int = SHRUB_IDS[(i * 5 + 1) % SHRUB_IDS.size()]
+		var scale_value := 0.13 + float((i * 11) % 5) * 0.018
+		var tint := Color("#477448") if i % 2 == 0 else Color("#60894d")
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
+
+func _draw_mid_grass() -> void:
+	for i in range(94):
+		var x := fposmod(float(i * 79) - _phase * 0.82, 1080.0) - 55.0
+		var y := 270.0 + float((i * 37) % 112)
+		var sprite_id: int = GRASS_IDS[(i * 11 + 5) % GRASS_IDS.size()]
+		var scale_value := 0.14 + float((i * 17) % 8) * 0.012
+		var tint: Color = GRASS_PALETTE[(i * 5 + 1) % GRASS_PALETTE.size()]
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
+
+func _draw_flowers() -> void:
+	for i in range(31):
+		var x := fposmod(float(i * 137) - _phase * 0.92, 1080.0) - 50.0
+		var y := 282.0 + float((i * 43) % 122)
+		var sprite_id: int = FLOWER_IDS[(i * 3 + 1) % FLOWER_IDS.size()]
+		var scale_value := 0.105 + float((i * 7) % 5) * 0.012
+		var tint: Color = FLOWER_PALETTE[i % FLOWER_PALETTE.size()]
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
+
+func _draw_foreground_grass() -> void:
+	for i in range(82):
+		var x := fposmod(float(i * 61) - _phase * 1.18, 1090.0) - 65.0
+		var y := 320.0 + float((i * 41) % 115)
+		var sprite_id: int = GRASS_IDS[(i * 9 + 3) % GRASS_IDS.size()]
+		var scale_value := 0.19 + float((i * 19) % 9) * 0.014
+		var tint: Color = GRASS_PALETTE[(i * 7 + 3) % GRASS_PALETTE.size()]
+		_draw_sprite(sprite_id, Vector2(x, y), scale_value, tint)
+
+func _draw_sprite(sprite_id: int, ground_position: Vector2, scale_value: float, tint: Color) -> void:
+	var texture := _textures.get(sprite_id) as Texture2D
+	if texture == null:
+		return
+	var texture_size := texture.get_size() * scale_value
+	var position := ground_position - Vector2(texture_size.x * 0.5, texture_size.y)
+	draw_texture_rect(texture, Rect2(position, texture_size), false, tint)
+
+func _polygon(points: Array[Vector2], color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array(points), color)
