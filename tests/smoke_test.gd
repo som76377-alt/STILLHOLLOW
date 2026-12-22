@@ -14,11 +14,11 @@ func _run_smoke_test() -> void:
 	if root.get_node_or_null("SessionClock") == null:
 		_fail("Smoke test failed: SessionClock autoload did not initialise.")
 		return
-	if int(ProjectSettings.get_setting("display/window/size/viewport_width")) != 960:
-		_fail("Smoke test failed: landscape viewport width is not 960.")
+	if int(ProjectSettings.get_setting("display/window/size/viewport_width")) != 1280:
+		_fail("Smoke test failed: high-resolution landscape width is not 1280.")
 		return
-	if int(ProjectSettings.get_setting("display/window/size/viewport_height")) != 540:
-		_fail("Smoke test failed: landscape viewport height is not 540.")
+	if int(ProjectSettings.get_setting("display/window/size/viewport_height")) != 720:
+		_fail("Smoke test failed: high-resolution landscape height is not 720.")
 		return
 	if str(ProjectSettings.get_setting("display/window/stretch/aspect")) != "expand":
 		_fail("Smoke test failed: viewport does not expand to fill differing screen ratios.")
@@ -42,7 +42,17 @@ func _run_smoke_test() -> void:
 			return
 	for page in ["Home", "Quests", "Records", "Collection", "Profile"]:
 		if app.get_node_or_null("Navigation_" + page) == null:
-			_fail("Smoke test failed: missing pixel-corner navigation for " + page)
+			_fail("Smoke test failed: missing corner navigation for " + page)
 			return
-	print("STILLHOLLOW smoke test passed: landscape layout, full-screen expansion, five corner navigation controls, and all screen modules.")
+	var world_script := load("res://scripts/components/pixel_world.gd")
+	var world := world_script.new()
+	root.add_child(world)
+	await process_frame
+	if not world.call("is_grassland_ready"):
+		_fail("Smoke test failed: foliage archive did not load: " + str(world.call("get_asset_error")))
+		return
+	if int(world.call("get_loaded_asset_count")) < 20:
+		_fail("Smoke test failed: too few foliage sprites loaded.")
+		return
+	print("STILLHOLLOW smoke test passed: 1280x720 landscape, navigation, all screens, and runtime foliage loading.")
 	quit(0)
