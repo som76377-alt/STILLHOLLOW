@@ -8,7 +8,6 @@ ARCHIVE = ROOT / "assets" / "kenney_foliage-sprites.zip"
 HERO_B64 = ROOT / "assets" / "hero_walksheet.webp.b64"
 TEMPLATE = ROOT / "game" / "index.template.html"
 PHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
-PHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
 OUTPUT = ROOT / "app" / "src" / "main" / "assets" / "index.html"
 PREVIEW = ROOT / "build" / "kenney-shaded-foliage-preview.png"
 
