@@ -32,7 +32,7 @@ def make_preview(images: dict[int, Image.Image]) -> None:
         x, y = (i % cols)*cell_w, (i // cols)*cell_h
         thumb = image.copy()
         thumb.thumbnail((cell_w-16, cell_h-34), Image.Resampling.LANCZOS)
-        canvas.paste(thumb, (x+(cell_w-thumb.width)//2, y+5+(cell_h-34-thumb.height)//2), thumb)
+        canvas.paste(thumb, (x+(cell_w-thumb.width)//2, y+5+(cell_h-34-thumb.height)//2), thumb.getchannel("A"))
         draw.text((x+8, y+cell_h-22), f"Kenney shaded {asset_id:04d}", fill=(230, 235, 205))
     PREVIEW.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(PREVIEW, optimize=True)
@@ -53,8 +53,14 @@ def main() -> None:
             embedded[str(asset_id)] = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
     hero = "".join(HERO_B64.read_text(encoding="ascii").split())
     hero_bytes = base64.b64decode(hero, validate=True)
-    if hero_bytes[:4] != b"RIFF" or hero_bytes[8:12] != b"WEBP":
-        raise SystemExit("Explorer sprite sheet is not a valid WebP image.")
+    try:
+        avatar = Image.open(io.BytesIO(hero_bytes))
+        avatar.verify()
+        avatar = Image.open(io.BytesIO(hero_bytes))
+    except Exception as exc:
+        raise SystemExit(f"Explorer sprite sheet is corrupt: {exc}")
+    if hero_bytes[:4] != b"RIFF" or hero_bytes[8:12] != b"WEBP" or avatar.size != (128, 200):
+        raise SystemExit(f"Explorer sprite sheet has unexpected format or dimensions: {avatar.format}, {avatar.size}")
     html = TEMPLATE.read_text(encoding="utf-8")
     html = html.replace("__FOLIAGE_DATA__", json.dumps(embedded, separators=(",", ":")))
     html = html.replace("__HERO_DATA__", hero)
