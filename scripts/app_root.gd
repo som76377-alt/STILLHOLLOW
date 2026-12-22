@@ -34,7 +34,6 @@ func _build_landscape_shell() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 
-	# A quiet pixel-world frame fills the entire landscape canvas.
 	var frame := PanelContainer.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.offset_left = 12
@@ -83,6 +82,7 @@ func _build_landscape_shell() -> void:
 
 	_screen_content = VBoxContainer.new()
 	_screen_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_screen_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_screen_content.add_theme_constant_override("separation", 12)
 	scroll.add_child(_screen_content)
 
@@ -110,8 +110,8 @@ func _build_header() -> Control:
 	row.add_child(title_column)
 	title_column.add_child(UI.label("STILLHOLLOW", 18, UI.INK, true))
 	title_column.add_child(UI.caption("A LITTLE PROGRESS, EVERY DAY"))
-
 	UI.add_spacer(row)
+
 	var status := VBoxContainer.new()
 	status.alignment = BoxContainer.ALIGNMENT_CENTER
 	status.add_theme_constant_override("separation", 2)
@@ -125,7 +125,9 @@ func _build_header() -> Control:
 	return panel
 
 func _add_corner_navigation(item: Dictionary) -> void:
+	var page := str(item["page"])
 	var button := Button.new()
+	button.name = "Navigation_" + page
 	button.anchor_left = float(item["left"])
 	button.anchor_top = float(item["top"])
 	button.anchor_right = float(item["right"])
@@ -135,12 +137,12 @@ func _add_corner_navigation(item: Dictionary) -> void:
 	button.offset_right = 0
 	button.offset_bottom = 0
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = str(item["page"])
+	button.tooltip_text = page
 	button.add_theme_stylebox_override("normal", _nav_style(false))
 	button.add_theme_stylebox_override("hover", _nav_style(true))
 	button.add_theme_stylebox_override("pressed", _nav_style(true))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.pressed.connect(_on_navigation_pressed.bind(str(item["page"])))
+	button.pressed.connect(_on_navigation_pressed.bind(page))
 	add_child(button)
 
 	var column := VBoxContainer.new()
@@ -163,8 +165,7 @@ func _add_corner_navigation(item: Dictionary) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(label)
-
-	_nav_buttons[str(item["page"])] = button
+	_nav_buttons[page] = button
 
 func _nav_style(highlighted: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

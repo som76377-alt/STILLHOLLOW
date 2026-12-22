@@ -14,6 +14,15 @@ func _run_smoke_test() -> void:
 	if root.get_node_or_null("SessionClock") == null:
 		_fail("Smoke test failed: SessionClock autoload did not initialise.")
 		return
+	if int(ProjectSettings.get_setting("display/window/size/viewport_width")) != 960:
+		_fail("Smoke test failed: landscape viewport width is not 960.")
+		return
+	if int(ProjectSettings.get_setting("display/window/size/viewport_height")) != 540:
+		_fail("Smoke test failed: landscape viewport height is not 540.")
+		return
+	if str(ProjectSettings.get_setting("display/window/stretch/aspect")) != "expand":
+		_fail("Smoke test failed: viewport does not expand to fill differing screen ratios.")
+		return
 	var packed := load("res://scenes/app_root.tscn") as PackedScene
 	if packed == null:
 		_fail("Smoke test failed: main scene could not be loaded.")
@@ -31,5 +40,9 @@ func _run_smoke_test() -> void:
 		if active == null or active.get_script() == null:
 			_fail("Smoke test failed: screen did not instantiate: " + page)
 			return
-	print("STILLHOLLOW smoke test passed: autoloads and all seven screen modules are live.")
+	for page in ["Home", "Quests", "Records", "Collection", "Profile"]:
+		if app.get_node_or_null("Navigation_" + page) == null:
+			_fail("Smoke test failed: missing pixel-corner navigation for " + page)
+			return
+	print("STILLHOLLOW smoke test passed: landscape layout, full-screen expansion, five corner navigation controls, and all screen modules.")
 	quit(0)
