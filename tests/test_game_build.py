@@ -9,7 +9,7 @@ class GameBuildTests(unittest.TestCase):
         self.assertIn("Math.min(delta,34)/1000",html)
         self.assertIn("CHUNK_RADIUS=1",html)
         self.assertIn("walk_down",html)
-        ids=re.findall(r'"fol_(\d+)":',html)
+        ids=re.findall(r'"(\d+)":"data:image/png;base64,',html)
         self.assertEqual(len(ids),50)
         self.assertEqual(set(ids),{str(i) for i in range(52,102)})
     def test_android_apk_contains_single_game_file(self):
