@@ -1,7 +1,7 @@
 name: Build STILLHOLLOW Phaser Android APK
 on:
   push:
-    branches: [build/phaser-android-apk]
+    branches: [build/phaser-android-apk, fix/phaser-loading-blank-screen]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           with zipfile.ZipFile(apk) as z:
               html=z.read("assets/index.html")
           assert len(html) > 500_000, f"Game asset payload missing: only {len(html)} bytes"
-          assert html.count(b"data:image/png;base64") == 50
+          assert html.count(b"data:image/png;base64") == 50\n          assert b"__PHASER_RUNTIME__" not in html\n          assert b"cdn.jsdelivr.net/npm/phaser" not in html\n          assert b"Phaser 3.80.1 embedded" in html
           assert b"walk_right" in html and b"CHUNK_RADIUS=1" in html
           print(f"Verified APK embeds complete single-file game ({len(html):,} bytes, 50 Kenney shaded images).")
           PY
