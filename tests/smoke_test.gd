@@ -44,8 +44,8 @@ func _run_smoke_test() -> void:
 		if app.get_node_or_null("Navigation_" + page) == null:
 			_fail("Smoke test failed: missing corner navigation for " + page)
 			return
-	var world_script := load("res://scripts/components/pixel_world.gd")
-	var world := world_script.new()
+	var world_script: Script = load("res://scripts/components/pixel_world.gd")
+	var world: Control = world_script.new() as Control
 	root.add_child(world)
 	await process_frame
 	if not world.call("is_grassland_ready"):
