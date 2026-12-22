@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "assets" / "kenney_foliage-sprites.zip"
 HERO_B64 = ROOT / "assets" / "hero_walksheet.webp.b64"
-TEMPLATE = ROOT / "game" / "index.template.html"
+TEMPLATE = ROOT / "game" / "index.template.html"\nPHASER_JS = ROOT / "node_modules" / "phaser" / "dist" / "phaser.min.js"
 OUTPUT = ROOT / "app" / "src" / "main" / "assets" / "index.html"
 PREVIEW = ROOT / "build" / "kenney-shaded-foliage-preview.png"
 
@@ -64,7 +64,7 @@ def main() -> None:
     html = TEMPLATE.read_text(encoding="utf-8")
     html = html.replace("__FOLIAGE_DATA__", json.dumps(embedded, separators=(",", ":")))
     html = html.replace("__HERO_DATA__", hero)
-    if "__FOLIAGE_DATA__" in html or "__HERO_DATA__" in html:
+    if "__PHASER_RUNTIME__" in html or "__FOLIAGE_DATA__" in html or "__HERO_DATA__" in html:
         raise SystemExit("Asset injection placeholders were not fully replaced.")
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(html, encoding="utf-8")
