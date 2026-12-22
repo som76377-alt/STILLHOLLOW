@@ -2,6 +2,8 @@ name: Build STILLHOLLOW Phaser Android APK
 on:
   push:
     branches: [build/phaser-android-apk, fix/phaser-loading-blank-screen]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
