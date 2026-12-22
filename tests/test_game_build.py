@@ -4,7 +4,10 @@ ROOT=Path(__file__).resolve().parents[1]
 class GameBuildTests(unittest.TestCase):
     def test_embedded_game_has_all_shaded_sprites(self):
         html=(ROOT/"app/src/main/assets/index.html").read_text(encoding="utf-8")
-        self.assertIn("Phaser 3.80.1 embedded",html)\n        self.assertNotIn("cdn.jsdelivr.net/npm/phaser",html)\n        self.assertIn("window.__showBootError",html)\n        self.assertNotIn("__PHASER_RUNTIME__",html)
+        self.assertIn("Phaser 3.80.1 embedded",html)
+        self.assertNotIn("cdn.jsdelivr.net/npm/phaser",html)
+        self.assertIn("window.__showBootError",html)
+        self.assertNotIn("__PHASER_RUNTIME__",html)
         self.assertIn("scale:{mode:Phaser.Scale.RESIZE",html)
         self.assertIn("Math.min(delta,34)/1000",html)
         self.assertIn("CHUNK_RADIUS=1",html)
