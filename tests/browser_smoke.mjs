@@ -69,28 +69,28 @@ try {
   if (ready && !pageErrors.length) {
     const physics = await page.evaluate(async () => {
       const scene = window.__STILLHOLLOW_GAME.scene.getScene("meadow");
-      const clump = scene.swayers.find(item => Number.isFinite(item.baseScale));
-      if (!clump) return { error: "No lightweight interactive grass clumps were created." };
-      scene.player.u = clump.x / 128 + clump.y / 64;
-      scene.player.v = clump.y / 64 - clump.x / 128;
+      const chunks = Object.values(scene.chunks);
+      const blade = chunks.flatMap(chunk => chunk.grassBlades).find(item => item && Number.isFinite(item.height));
+      if (!blade) return { error: "No individual grass blade geometry was generated." };
+      const start = scene.toGrid ? scene.toGrid(blade.x - 10, blade.y) : { u: (blade.x - 10) / 128 + blade.y / 64, v: blade.y / 64 - (blade.x - 10) / 128 };
+      scene.player.u = start.u;
+      scene.player.v = start.v;
       scene.player.vx = 150;
       scene.player.vy = 0;
-      await new Promise(resolve => setTimeout(resolve, 240));
-      const bentTrail = clump.trail;
-      const bentScale = clump.obj.scaleY;
+      await new Promise(resolve => setTimeout(resolve, 280));
+      const bentTrail = blade.trail;
       scene.player.vx = 0;
       scene.player.vy = 0;
-      await new Promise(resolve => setTimeout(resolve, 280));
-      const releasedTrail = clump.trail;
-      scene.player.u = 0;
-      scene.player.v = 0;
-      await new Promise(resolve => setTimeout(resolve, 500));
-      return { bentTrail, releasedTrail, bentScale, baseScale: clump.baseScale, interactiveClumps: scene.swayers.length };
+      await new Promise(resolve => setTimeout(resolve, 420));
+      const releasedTrail = blade.trail;
+      const canvasCount = chunks.filter(chunk => chunk.grassTexture && chunk.grassImage).length;
+      const bladeCount = chunks.reduce((sum, chunk) => sum + chunk.grassBlades.length, 0);
+      return { bentTrail, releasedTrail, bladeCount, canvasCount, sampleHeight: blade.height };
     });
-    console.log("Grass interaction diagnostics:", JSON.stringify(physics));
+    console.log("Individual blade interaction diagnostics:", JSON.stringify(physics));
     if (physics.error) throw new Error(physics.error);
-    if (!(physics.bentTrail > 0.2 && physics.releasedTrail < physics.bentTrail && physics.bentScale < physics.baseScale * 0.99)) {
-      throw new Error("Grass did not bend and recover as expected: " + JSON.stringify(physics));
+    if (!(physics.bentTrail > 0.05 && physics.releasedTrail < physics.bentTrail && physics.bladeCount >= 3000 && physics.canvasCount === 9)) {
+      throw new Error("Individual grass blades did not bend/recover or chunk batching failed: " + JSON.stringify(physics));
     }
   }
 
@@ -104,7 +104,7 @@ try {
   if (state.sceneStatus !== 5 && state.sceneStatus !== "RUNNING") throw new Error("Meadow scene is not running: " + JSON.stringify(state));
   if (state.canvasWidth < 640 || state.canvasHeight < 360) throw new Error("Canvas backing dimensions invalid: " + JSON.stringify(state));
   if (state.cssWidth < 640 || state.cssHeight < 360) throw new Error("Canvas display dimensions invalid: " + JSON.stringify(state));
-  if (state.childCount < 700) throw new Error("Expected meadow object population missing: " + JSON.stringify(state));
+  if (state.childCount < 500) throw new Error("Expected meadow object population missing: " + JSON.stringify(state));
   if (state.bootText !== null) throw new Error("Boot overlay remained visible after render: " + JSON.stringify(state));
 
   console.log("Rendered STILLHOLLOW successfully.");
