@@ -1,0 +1,88 @@
+name: Build STILLHOLLOW Phaser Android APK
+on:
+  push:
+    branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow, feature/optimized-living-meadow, feature/individual-blade-meadow]
+  pull_request:
+    branches: [main, feature/optimized-living-meadow]
+  workflow_dispatch:
+concurrency:
+  group: stillhollow-phaser-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install image tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Install pinned Phaser runtime and browser test runner
+        run: npm install --no-save --no-package-lock phaser@3.80.1 playwright@1.56.1
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build self-contained Phaser game and inspect foliage
+        run: python tools/build_game.py
+      - name: Validate generated game
+        run: python -m unittest discover -s tests -v
+      - name: Render the game in headless Chromium
+        run: node tests/browser_smoke.mjs
+      - name: Verify the rendered screenshot is not blank
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open("build/stillhollow-browser-smoke.png").convert("RGB")
+          colors = image.quantize(colors=64).getcolors(64)
+          color_count = len(colors or [])
+          assert image.size == (1280, 720), f"Unexpected screenshot size: {image.size}"
+          assert color_count >= 8, f"Game screenshot looks blank or flat: only {color_count} quantized colors"
+          print(f"Verified rendered gameplay screenshot: {image.size}, {color_count} color buckets.")
+          PY
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify the exported APK embeds the game and foliage
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk=Path("app/build/outputs/apk/debug/app-debug.apk")
+          with zipfile.ZipFile(apk) as z:
+              html=z.read("assets/index.html")
+          assert len(html) > 500_000, f"Game asset payload missing: only {len(html)} bytes"
+          assert all((f'"{i}":"data:image/png;base64,').encode() in html for i in range(52, 102)), "Missing embedded Kenney sprite ID"
+          assert b"__PHASER_RUNTIME__" not in html
+          assert b'<script src="https://cdn.jsdelivr.net/npm/phaser' not in html
+          assert b"Phaser 3.80.1 embedded" in html
+          assert b"walk_right" in html and b"CHUNK_RADIUS=1" in html
+          assert b"grassBlades" in html and b"renderGrassCanvas" in html, "Individual blade grass renderer missing"
+          print(f"Verified APK embeds complete single-file game ({len(html):,} bytes, 50 Kenney shaded images).")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STILLHOLLOW-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STILLHOLLOW-Kenney-foliage-preview
+          path: build/kenney-shaded-foliage-preview.png
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STILLHOLLOW-browser-render-proof
+          path: build/stillhollow-browser-smoke.png
+          if-no-files-found: error
+          retention-days: 30
