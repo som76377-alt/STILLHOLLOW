@@ -1,7 +1,7 @@
 name: Build STILLHOLLOW Phaser Android APK
 on:
   push:
-    branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow, feature/optimized-living-meadow]
+    branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow, feature/optimized-living-meadow, feature/individual-blade-meadow]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -65,6 +65,7 @@ jobs:
           assert b'<script src="https://cdn.jsdelivr.net/npm/phaser' not in html
           assert b"Phaser 3.80.1 embedded" in html
           assert b"walk_right" in html and b"CHUNK_RADIUS=1" in html
+          assert b"grassBlades" in html and b"renderGrassCanvas" in html, "Individual blade grass renderer missing"
           print(f"Verified APK embeds complete single-file game ({len(html):,} bytes, 50 Kenney shaded images).")
           PY
       - uses: actions/upload-artifact@v4
