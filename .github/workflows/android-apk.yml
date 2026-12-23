@@ -1,7 +1,7 @@
 name: Build STILLHOLLOW Phaser Android APK
 on:
   push:
-    branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow]
+    branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow, feature/optimized-living-meadow]
   pull_request:
     branches: [main]
   workflow_dispatch:
