@@ -214,7 +214,7 @@ return chunk;
 }
 buildGrassCanvas(chunk){
 const key=chunk.grassKey,tex=this.textures.createCanvas(key,512,256),center=iso(chunk.cx*CHUNK+CHUNK/2,chunk.cy*CHUNK+CHUNK/2);
-chunk.grassTexture=tex;chunk.grassImage=this.own(chunk,this.add.image(center.x,center.y,key).setOrigin(.5).setScale(2).setDepth(center.y-2).setAlpha(.98));
+chunk.grassTexture=tex;chunk.grassImage=this.own(chunk,this.add.image(center.x,center.y,key).setOrigin(.5).setScale(2).setDepth(center.y-300).setAlpha(.98));
 chunk.grassBlades.sort((a,b)=>a.y-b.y);this.renderGrassCanvas(chunk,0,0,0,0,0,0,true);
 }
 renderGrassCanvas(chunk,time,dt,playerX,playerY,dirX,dirY,force=false){
@@ -238,7 +238,7 @@ ctx.beginPath();ctx.moveTo(rootX-w*.48,rootY);ctx.bezierCurveTo(rootX+leanX*scal
 const grad=ctx.createLinearGradient(rootX,rootY,tipX,tipY);grad.addColorStop(0,b.root);grad.addColorStop(.52,b.mid);grad.addColorStop(1,b.tip);ctx.fillStyle=grad;ctx.fill();
 ctx.strokeStyle="rgba(218,238,158,.28)";ctx.lineWidth=.45;ctx.beginPath();ctx.moveTo(rootX,rootY);ctx.quadraticCurveTo(midX,midY,tipX,tipY);ctx.stroke();
 }
-chunk.grassTexture.refresh();chunk.grassImage.setDepth(center.y-2);
+chunk.grassTexture.refresh();chunk.grassImage.setDepth(center.y-300);
 }
 buildChunkRing(force=false){
 const cx=Math.floor(this.player.u/CHUNK),cy=Math.floor(this.player.v/CHUNK);
@@ -249,7 +249,7 @@ const key=x+","+y;if(!this.chunks[key])this.chunks[key]=this.makeChunk(x,y);
 }
 for(const key of Object.keys(this.chunks)){
 const c=this.chunks[key];if(Math.abs(c.cx-cx)>CHUNK_RADIUS||Math.abs(c.cy-cy)>CHUNK_RADIUS){
-for(const o of c.objects)o.destroy();delete this.chunks[key];
+for(const o of c.objects)o.destroy();if(c.grassTexture)this.textures.remove(c.grassKey);delete this.chunks[key];
 }
 }
 this.swayers=[];for(const key of Object.keys(this.chunks))this.swayers.push(...this.chunks[key].swayers);
