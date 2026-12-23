@@ -53,7 +53,7 @@ for(const id of Object.keys(FOLIAGE_DATA))this.load.image("fol_"+id,FOLIAGE_DATA
 this.load.spritesheet("hero",HERO_DATA,{frameWidth:32,frameHeight:50});
 }
 create(){
-this.makeGroundTextures();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
+this.makeGroundTextures();this.makeGrassClumps();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
 this.anims.create({key:"walk_down",frames:this.anims.generateFrameNumbers("hero",{start:0,end:3}),frameRate:10,repeat:-1});
 this.anims.create({key:"walk_left",frames:this.anims.generateFrameNumbers("hero",{start:4,end:7}),frameRate:10,repeat:-1});
 this.anims.create({key:"walk_right",frames:this.anims.generateFrameNumbers("hero",{start:8,end:11}),frameRate:10,repeat:-1});
@@ -87,6 +87,25 @@ ctx.clearRect(0,0,TILE_W,TILE_H);ctx.save();ctx.beginPath();ctx.moveTo(64,0);ctx
 ctx.imageSmoothingEnabled=false;ctx.fillStyle=ctx.createPattern(sources[k%2],"repeat");ctx.fillRect(0,0,TILE_W,TILE_H);
 if(tints[k]){ctx.globalCompositeOperation="soft-light";ctx.globalAlpha=.18;ctx.fillStyle="#"+tints[k].toString(16).padStart(6,"0");ctx.fillRect(0,0,TILE_W,TILE_H);}
 ctx.restore();ctx.strokeStyle="rgba(20,58,35,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(64,.5);ctx.lineTo(127.5,32);ctx.lineTo(64,63.5);ctx.lineTo(.5,32);ctx.closePath();ctx.stroke();tex.refresh();
+}
+}
+makeGrassClumps(){
+this.grassClumpKeys=[];
+for(let variant=0;variant<24;variant++){
+const key="grass_clump_"+variant,tex=this.textures.createCanvas(key,88,58),ctx=tex.getContext();
+ctx.clearRect(0,0,88,58);
+const shadow=ctx.createRadialGradient(44,49,2,44,49,35);
+shadow.addColorStop(0,"rgba(8,20,10,.34)");shadow.addColorStop(1,"rgba(8,20,10,0)");
+ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(44,48,35,8,0,0,Math.PI*2);ctx.fill();
+for(let blade=0;blade<9;blade++){
+const r=hash(variant,blade,301),id=pick(GRASS,hash(variant,blade,302)),src=this.textures.get("fol_"+id)?.getSourceImage();
+if(!src)continue;
+const h=24+hash(variant,blade,303)*25,w=8+hash(variant,blade,304)*7;
+const x=44+(hash(variant,blade,305)-.5)*37,y=49+(hash(variant,blade,306)-.5)*7;
+ctx.save();ctx.translate(x,y);ctx.rotate((r-.5)*.72);ctx.globalAlpha=.78+hash(variant,blade,307)*.22;
+ctx.drawImage(src,-w/2,-h,w,h);ctx.restore();
+}
+tex.refresh();this.grassClumpKeys.push(key);
 }
 }
 makeTreeTextures(){
@@ -144,14 +163,11 @@ chunk.swayers.push({obj:s,shadow,x,y,phase:hash(seed,5,1)*6.28,amp:.075+hash(see
 return s;
 }
 addGrassPatch(chunk,u,v,cx,cy,seed){
-const members=5+Math.floor(hash(u,v,seed+10)*4);
-this.own(chunk,this.add.ellipse(cx,cy+4,60+members*5,18,0x07140b,.27).setDepth(cy+1));
-for(let j=0;j<members;j++){
-const id=pick(GRASS,hash(u+j,v-j,seed+20)),ox=(hash(u+j,v,seed+30)-.5)*46,oy=(hash(u,v+j,seed+31)-.5)*19;
-const h=(j===0?48:32)+hash(u+j,v+j,seed+32)*26;
-this.addFoliage(chunk,id,cx+ox,cy+oy,h,seed+j,"grass");
-}
-if(hash(u,v,seed+40)>.70)this.addFoliage(chunk,pick(FLOWERS,hash(u,v,seed+41)),cx+(hash(u,v,seed+42)-.5)*36,cy-8+hash(u,v,seed+43)*10,20+hash(u,v,seed+44)*13,seed+45,"flower");
+const key=pick(this.grassClumpKeys,hash(u,v,seed+10));
+const scale=.82+hash(u,v,seed+11)*.42;
+const clump=this.own(chunk,this.add.image(cx,cy+3,key).setOrigin(.5,1).setScale(scale).setDepth(cy+2).setAlpha(.94));
+chunk.swayers.push({obj:clump,x:cx,y:cy+3,phase:hash(u,v,seed+12)*6.283,amp:.018+hash(u,v,seed+13)*.018,base:0,baseScale:scale,trail:0});
+if(hash(u,v,seed+40)>.82)this.addFoliage(chunk,pick(FLOWERS,hash(u,v,seed+41)),cx+(hash(u,v,seed+42)-.5)*36,cy-8+hash(u,v,seed+43)*10,20+hash(u,v,seed+44)*13,seed+45,"flower");
 }
 addBush(chunk,u,v,x,y,seed){
 const count=2+Math.floor(hash(u,v,seed)*3);
@@ -181,7 +197,7 @@ const density=hash(u,v,18);
 if(density<1.0){
 const px=center.x+(hash(u,v,19)-.5)*68,py=center.y+(hash(u,v,20)-.5)*24;
 this.addGrassPatch(chunk,u,v,px,py,21);
-if(hash(u,v,22)>.24)this.addGrassPatch(chunk,u+9,v+5,px+(hash(u,v,23)-.5)*56,py+(hash(u,v,27)-.5)*22,83);
+if(hash(u,v,22)>.82)this.addGrassPatch(chunk,u+9,v+5,px+(hash(u,v,23)-.5)*56,py+(hash(u,v,27)-.5)*22,83);
 }
 if(hash(u,v,24)>.85)this.addBush(chunk,u,v,center.x+(hash(u,v,25)-.5)*44,center.y+(hash(u,v,26)-.5)*12,27);
 const treeChance=Math.hypot(u+.5,v+.5)<4.8?.005:.095;
@@ -224,14 +240,20 @@ this.hero.setPosition(pos.x,pos.y+bob);this.hero.setDepth(pos.y+10);
 this.playerShadow.setPosition(pos.x,pos.y+4).setDepth(pos.y+2);
 this.lanternGlow.setPosition(pos.x+24,pos.y-40).setAlpha(.09+.045*Math.sin(this.clock*3));
 this.lantern.setPosition(pos.x+23,pos.y-38+Math.sin(this.clock*5)*1.2).setDepth(pos.y+12);
-for(const item of this.swayers){
-const dx=item.x-pos.x,dy=item.y-pos.y,d=Math.hypot(dx,dy),pressure=d<104?(1-d/104)*Math.min(1,speed/105):0;
 const dirX=moving?this.player.vx/speed:0,dirY=moving?this.player.vy/speed:0;
-item.trail=Math.max(item.trail||0,pressure*.92);item.trail*=Math.exp(-dt*(moving?1.15:1.9));
-const bend=Math.max(pressure*.82,item.trail),gust=Math.sin(this.clock*1.75+item.phase)*item.amp;
-const lean=moving?(dirX*.92+dirY*.42)*bend*1.12:0;
-item.obj.rotation=item.base+gust+lean+(d<104?(dx/Math.max(1,d))*bend*.22:0);
-if(item.baseScaleX){item.obj.setPosition(item.x-dirX*bend*5,item.y-dirY*bend*2);item.obj.setScale(item.baseScaleX*(1+bend*.10),item.baseScaleY*(1-bend*.16));if(item.shadow){item.shadow.setPosition(item.x-dirX*bend*5,item.y+1).setScale(1+bend*.28,1+bend*.18).setAlpha(.22+bend*.19);}}
+const wind=Math.sin(this.clock*1.25)+.32*Math.sin(this.clock*.47+1.7);
+const gustWave=.55+.45*Math.sin(this.clock*.31+pos.x*.002+pos.y*.001);
+for(const item of this.swayers){
+const dx=item.x-pos.x,dy=item.y-pos.y,d2=dx*dx+dy*dy;
+if(d2>210*210){item.trail*=Math.exp(-dt*1.7);continue;}
+const d=Math.sqrt(d2),pressure=d<92?(1-d/92)*Math.min(1,speed/100):0;
+item.trail=Math.max(item.trail||0,pressure*.95);item.trail*=Math.exp(-dt*(moving?1.05:1.65));
+const bend=Math.max(pressure*.82,item.trail),gust=wind*item.amp*gustWave;
+const lean=moving?(dirX*.9+dirY*.42)*bend*.95:0;
+item.obj.rotation=item.base+gust+lean+(d<92?(dx/Math.max(1,d))*bend*.16:0);
+item.obj.setPosition(item.x-dirX*bend*4,item.y-dirY*bend*1.5);
+const squash=1-bend*.13;
+item.obj.setScale(item.baseScale*(1+bend*.07),item.baseScale*squash);
 }
 this.buildChunkRing();
 }
