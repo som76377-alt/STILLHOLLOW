@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10251d">
+<title>STILLHOLLOW — Meadow</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10251d;touch-action:none}
+#game{width:100vw;height:100dvh;overflow:hidden}canvas{display:block}
+#rotate{display:none;position:fixed;inset:0;z-index:5;background:#10251d;color:#e7edc8;font:600 18px system-ui;align-items:center;justify-content:center;text-align:center;padding:32px}
+@media(orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="rotate">Turn your device sideways to explore STILLHOLLOW.</div>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<script>
+(() => {
+"use strict";
+const TW=128,TH=64,HALF=32,TAU=Math.PI*2;
+const hash=(x,y,s=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
+const iso=(u,v)=>({x:(u-v)*HALF,y:(u+v)*TH/2});
+const uniso=(x,y)=>({u:x/TW+y/TH,v:y/TH-x/TW});
+class Meadow extends Phaser.Scene{
+constructor(){super("meadow");this.tiles=[];this.tufts=[];this.target=null;this.joy={x:0,y:0,active:false};this.timeWind=0}
+create(){
+this.cameras.main.setBackgroundColor("#172b23");
+this.makeTextures();this.buildSky();
+this.player={u:0,v:0,speed:2.25};this.shadow=this.add.ellipse(0,0,29,11,0x07150f,.48).setDepth(1);
+this.hero=this.add.image(0,0,"hero").setDepth(2);this.lanternGlow=this.add.circle(0,0,36,0xffc76b,.12).setBlendMode(Phaser.BlendModes.ADD).setDepth(3);
+this.buildWorld();this.buildJoystick();this.cameras.main.startFollow(this.hero,true,.12,.12);this.cameras.main.setZoom(Math.min(innerWidth/900,innerHeight/520)*1.25);
+this.scale.on("resize",s=>{this.cameras.main.setZoom(Math.min(s.width/900,s.height/520)*1.25);this.layoutJoy()});
+this.input.on("pointerdown",p=>{if(p.x<150&&p.y>this.scale.height-160)return;const w=this.cameras.main.getWorldPoint(p.x,p.y),q=uniso(w.x,w.y);this.target=q});
+}
+makeTextures(){
+let g=this.make.graphics({x:0,y:0,add:false});
+const colors=[0x397d4e,0x3c8250,0x428754,0x39794a,0x478b55,0x367649];
+for(let k=0;k<colors.length;k++){g.clear();g.fillStyle(colors[k],1);g.fillPoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);g.lineStyle(2,0x24583c,.5);g.strokePoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);for(let i=0;i<15;i++){let x=16+hash(i,k,1)*96,y=9+hash(i,k,2)*46;g.fillStyle([0x8ebd67,0x255f3c,0x6da95b][i%3],.15+hash(i,k,3)*.18);g.fillCircle(x,y,1+hash(i,k,4)*2)}g.generateTexture("tile"+k,TW,TH)}
+g.clear();g.fillStyle(0x172f20,1);g.fillEllipse(34,37,64,14);
+for(let i=0;i<13;i++){let x=8+(i%7)*8,y=32-Math.floor(i/7)*7;g.lineStyle(2.5,[0x1e5b37,0x286e3f,0x3d914e][i%3],1);g.beginPath();g.moveTo(x,38);g.lineTo(x-3+(i%3)*3,y);g.strokePath();g.fillStyle(i%3===0?0x9ccf67:0x5ba85b,1);g.fillTriangle(x-3,y+3,x,y-4,x+2,y+3)}
+g.fillStyle(0xf0d47e,1);g.fillCircle(18,29,2);g.fillStyle(0xe9a9bd,1);g.fillCircle(48,25,2);g.generateTexture("tuft",68,44);
+g.clear();g.fillStyle(0x08150f,.48);g.fillEllipse(32,58,35,10);
+g.fillStyle(0x31583d,1);g.fillRoundedRect(14,25,37,31,10);g.fillStyle(0x1e3d2b,1);g.fillTriangle(13,34,32,5,52,34);
+g.lineStyle(3,0x142b20,1);g.strokeRoundedRect(14,25,37,31,10);
+g.fillStyle(0xb97953,1);g.fillRoundedRect(23,17,20,24,8);g.fillStyle(0xe5b68a,1);g.fillCircle(33,22,11);
+g.fillStyle(0x7b3f2e,1);g.fillTriangle(20,19,31,3,45,19);g.fillStyle(0x9c5838,1);g.fillCircle(27,9,6);g.fillCircle(37,8,6);
+g.fillStyle(0x2a211c,1);g.fillCircle(29,23,1.7);g.fillCircle(38,23,1.7);g.fillStyle(0xf0d2a2,1);g.fillRect(30,29,8,2);
+g.fillStyle(0x6a4930,1);g.fillRoundedRect(17,48,12,12,4);g.fillRoundedRect(36,48,12,12,4);
+g.fillStyle(0xf5b94e,1);g.fillCircle(54,37,7);g.lineStyle(2,0x704526,1);g.strokeCircle(54,37,7);g.fillStyle(0xffe8a0,.9);g.fillCircle(54,37,3);
+g.generateTexture("hero",68,68);g.destroy();
+}
+buildSky(){
+let bg=this.add.graphics().setScrollFactor(0).setDepth(-100);
+bg.fillGradientStyle(0x172b28,0x172b28,0x293d31,0x293d31,1);bg.fillRect(0,0,this.scale.width,this.scale.height);
+this.add.rectangle(0,0,this.scale.width,this.scale.height,0x12251d,.16).setOrigin(0).setScrollFactor(0).setDepth(100);
+}
+buildWorld(){
+for(let i=0;i<31*31;i++){let s=this.add.image(0,0,"tile0").setOrigin(.5).setDepth(-20);this.tiles.push(s)}
+for(let i=0;i<220;i++){let s=this.add.image(0,0,"tuft").setOrigin(.5,.85).setDepth(0);s.seed=i;this.tufts.push(s)}
+this.refreshWorld(true);
+}
+refreshWorld(force=false){
+let p=this.player,cu=Math.floor(p.u),cv=Math.floor(p.v),idx=0;
+for(let a=-15;a<=15;a++)for(let b=-15;b<=15;b++){let u=cu+a,v=cv+b,q=iso(u+.5,v+.5),s=this.tiles[idx++];s.setTexture("tile"+Math.floor(hash(u,v,9)*6));s.setPosition(q.x,q.y);s.setDepth(q.y-50)}
+this.tufts.forEach((s,i)=>{let n=i,ru=cu-9+hash(n,1,4)*18,rv=cv-9+hash(n,2,4)*18,q=iso(ru,rv);s.u=ru;s.v=rv;s.baseY=q.y;s.setPosition(q.x,q.y);s.setDepth(q.y+2);s.setAlpha(.78+hash(i,3)*.22)});
+}
+buildJoystick(){
+this.joyBase=this.add.circle(0,0,57,0x071b13,.48).setStrokeStyle(2,0xa5c78c,.42).setScrollFactor(0).setDepth(200).setInteractive();
+this.joyKnob=this.add.circle(0,0,25,0xb4d18c,.82).setStrokeStyle(2,0xe4edbd,.8).setScrollFactor(0).setDepth(201);
+this.joyBase.on("pointerdown",p=>this.beginJoy(p));this.input.on("pointermove",p=>{if(this.joy.active&&p.isDown)this.moveJoy(p)});this.input.on("pointerup",()=>this.endJoy());this.input.on("gameout",()=>this.endJoy());this.layoutJoy();
+}
+layoutJoy(){if(!this.joyBase)return;let x=91,y=this.scale.height-91;this.joyBase.setPosition(x,y);this.joyKnob.setPosition(x,y)}
+beginJoy(p){this.joy.active=true;this.target=null;this.moveJoy(p)}
+moveJoy(p){let dx=p.x-this.joyBase.x,dy=p.y-this.joyBase.y,len=Math.hypot(dx,dy),m=Math.min(1,len/43);if(len>0){this.joy.x=dx/len*m;this.joy.y=dy/len*m}this.joyKnob.setPosition(this.joyBase.x+this.joy.x*43,this.joyBase.y+this.joy.y*43)}
+endJoy(){this.joy.active=false;this.joy.x=this.joy.y=0;if(this.joyKnob)this.joyKnob.setPosition(this.joyBase.x,this.joyBase.y)}
+update(_,delta){
+let dt=Math.min(delta,32)/16.67;this.timeWind+=delta/1000;
+let dx=this.joy.x,dy=this.joy.y;
+if(!this.joy.active&&this.target){dx=this.target.u-this.player.u;dy=this.target.v-this.player.v;let l=Math.hypot(dx,dy);if(l<.16){this.target=null;dx=dy=0}else{dx/=l;dy/=l}}
+let moving=Math.hypot(dx,dy)>.08;
+if(moving){this.player.u+=dx*this.player.speed*dt;this.player.v+=dy*this.player.speed*dt}
+let pos=iso(this.player.u,this.player.v);this.hero.setPosition(pos.x,pos.y-28+(moving?Math.sin(this.timeWind*15)*2:0));this.hero.setDepth(pos.y+10);this.shadow.setPosition(pos.x,pos.y+1).setDepth(pos.y+1);this.lanternGlow.setPosition(pos.x+22,pos.y-30).setAlpha(.10+.05*Math.sin(this.timeWind*3));
+this.tufts.forEach(s=>{let d=Math.hypot(s.u-this.player.u,s.v-this.player.v),bend=d<1.2?(1.2-d)*.38:0;s.rotation=Math.sin(this.timeWind*2.2+s.seed*1.7)*.045+bend*Math.sin(this.timeWind*8+s.seed);s.setDepth(s.baseY+2)});
+if(Math.floor(this.player.u)!==this.lastU||Math.floor(this.player.v)!==this.lastV){this.lastU=Math.floor(this.player.u);this.lastV=Math.floor(this.player.v);this.refreshWorld()}
+}
+}
+new Phaser.Game({type:Phaser.AUTO,parent:"game",backgroundColor:"#172b23",scale:{mode:Phaser.Scale.RESIZE,width:"100%",height:"100%"},render:{antialias:false,pixelArt:true,roundPixels:true},scene:[Meadow],fps:{target:60,forceSetTimeOut:false}});
+})();
+</script>
+</body>
+</html>

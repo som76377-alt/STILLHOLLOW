@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14271e">
+<title>STILLHOLLOW — Emerald Meadow</title>
+<style>
+*{box-sizing:border-box}html,body,#game{margin:0;width:100%;height:100%;overflow:hidden;background:#14271e;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#boot{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#14271e;color:#e5edcd;font:600 16px system-ui;text-align:center;padding:28px}
+#boot small{display:block;margin-top:10px;color:#b7c9a5;font-weight:400}
+#rotate{display:none;position:fixed;inset:0;z-index:9;align-items:center;justify-content:center;text-align:center;padding:28px;background:#14271e;color:#e5edcd;font:600 18px system-ui}
+@media(orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="rotate">Rotate your device to landscape to enter the meadow.</div><div id="boot">Loading STILLHOLLOW…</div>
+<script>
+(()=>{const boot=document.getElementById("boot");window.__showBootError=(message)=>{boot.innerHTML="STILLHOLLOW could not start.<small>"+String(message).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+"</small>";};window.addEventListener("error",e=>window.__showBootError(e.message||"A startup error occurred."));window.addEventListener("unhandledrejection",e=>window.__showBootError(e.reason?.message||e.reason||"A startup task failed."));setTimeout(()=>{if(boot.isConnected&&boot.textContent.startsWith("Loading"))window.__showBootError("Startup timed out. Please close and reopen the app.");},25000);})();
+</script>
+<script>/* Phaser 3.80.1 embedded in the game file */
+__PHASER_RUNTIME__
+</script>
+<script>
+(() => {
+"use strict";
+const TILE_W=128,TILE_H=64,HALF_W=64,CHUNK=8,CHUNK_RADIUS=1;
+const MOVE_SPEED=172,JOY_RADIUS=52;
+const FOLIAGE_DATA=__FOLIAGE_DATA__;
+const HERO_DATA="data:image/webp;base64,__HERO_DATA__";
+const GRASS=[52,53,54,55,56,57,60,62,63,64,65,66,67,68,69,75];
+const FLOWERS=[61,71,72,73,77,92,93];
+const BUSHES=[84,85,86,87,88,89,90,91,94,95,96,97,98,99,100,101];
+const TREE_CANOPY=[90,91];
+const TREE_LEAVES=[84,85,86,87,88,89];
+const GRASS_TINTS=[0x477b43,0x5b9149,0x75a94f,0x3d7044,0x86ad55,0x648e4b];
+const BUSH_TINTS=[0x315b35,0x3b683b,0x456f3e,0x4e7a45];
+const TREE_TINTS=[0x294f32,0x315b35,0x38653a,0x426f3e];
+const FLOWER_TINTS=[0xf0d477,0xe6a6bb,0xf2e6c5,0xc6a0d9,0xe9b4a0];
+const hash=(x,y,s=0)=>{let n=Math.imul((x|0)^Math.imul(s+1,0x45d9f3b),374761393)+Math.imul((y|0)+s*31,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
+const iso=(u,v)=>({x:(u-v)*HALF_W,y:(u+v)*TILE_H/2});
+const toGrid=(x,y)=>({u:x/TILE_W+y/TILE_H,v:y/TILE_H-x/TILE_W});
+const pick=(list,n)=>list[Math.min(list.length-1,Math.floor(n*list.length))];
+
+class Meadow extends Phaser.Scene{
+constructor(){super("meadow");this.chunks={};this.swayers=[];this.target=null;this.joy={x:0,y:0,active:false,pointerId:null};this.clock=0;this.direction=0;this.lastChunkX=99999;this.lastChunkY=99999}
+preload(){
+this.load.on("loaderror",file=>window.__showBootError("Could not load game asset: "+(file.key||file.src||"unknown")));
+for(const id of Object.keys(FOLIAGE_DATA))this.load.image("fol_"+id,FOLIAGE_DATA[id]);
+this.load.spritesheet("hero",HERO_DATA,{frameWidth:32,frameHeight:50});
+}
+create(){
+this.makeGroundTextures();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
+this.anims.create({key:"walk_down",frames:this.anims.generateFrameNumbers("hero",{start:0,end:3}),frameRate:10,repeat:-1});
+this.anims.create({key:"walk_left",frames:this.anims.generateFrameNumbers("hero",{start:4,end:7}),frameRate:10,repeat:-1});
+this.anims.create({key:"walk_right",frames:this.anims.generateFrameNumbers("hero",{start:8,end:11}),frameRate:10,repeat:-1});
+this.anims.create({key:"walk_up",frames:this.anims.generateFrameNumbers("hero",{start:12,end:15}),frameRate:10,repeat:-1});
+this.player={u:0,v:0,vx:0,vy:0};
+this.playerShadow=this.add.ellipse(0,0,34,13,0x07140d,.48).setDepth(5);
+this.hero=this.add.sprite(0,0,"hero").setOrigin(.5,.91).setScale(2.05).setDepth(6);
+this.lanternGlow=this.add.circle(0,0,42,0xffc45e,.12).setBlendMode(Phaser.BlendModes.ADD).setDepth(7);
+this.lantern=this.add.image(0,0,"lantern").setOrigin(.5,.5).setScale(.72).setDepth(8);
+this.buildChunkRing(true);this.buildJoystick();
+this.cameras.main.startFollow(this.hero,true,.16,.16);this.cameras.main.setZoom(this.zoomFor(this.scale.width,this.scale.height));
+this.cameras.main.setFollowOffset(0,-20);
+this.scale.on("resize",s=>{this.cameras.main.setZoom(this.zoomFor(s.width,s.height));this.layoutJoystick();this.resizeAtmosphere(s.width,s.height)});
+this.input.on("pointerdown",p=>this.pointerDown(p));
+this.input.on("pointermove",p=>{if(this.joy.active&&p.id===this.joy.pointerId)this.moveJoystick(p)});
+this.input.on("pointerup",p=>{if(this.joy.active&&p.id===this.joy.pointerId)this.endJoystick()});
+this.input.on("gameout",()=>this.endJoystick());
+this.events.once("shutdown",()=>this.endJoystick());
+this.game.events.once("postrender",()=>{
+window.__STILLHOLLOW_READY=true;
+const boot=document.getElementById("boot");if(boot)boot.remove();
+});
+}
+zoomFor(w,h){return Phaser.Math.Clamp(Math.min(w/980,h/560)*1.22,.72,1.08)}
+makeGroundTextures(){
+const g=this.make.graphics({x:0,y:0,add:false});
+const palette=[0x397d4e,0x3b8050,0x428654,0x347549,0x478b56,0x3d7a4a];
+for(let k=0;k<palette.length;k++){
+g.clear();g.fillStyle(palette[k],1);
+g.fillPoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);
+g.lineStyle(1.5,0x1e5438,.42);g.strokePoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);
+for(let i=0;i<24;i++){const x=7+hash(i,k,4)*114,y=4+hash(i,k,5)*55;g.fillStyle([0x8ebd67,0x255d3c,0x6ca75a,0x91b75d][i%4],.12+hash(i,k,6)*.18);g.fillCircle(x,y,1+hash(i,k,7)*1.8)}
+g.generateTexture("ground_"+k,TILE_W,TILE_H);
+}
+g.destroy();
+}
+makeTreeTextures(){
+const g=this.make.graphics({x:0,y:0,add:false});
+g.fillStyle(0x3c281f,1);g.fillPoints([{x:22,y:112},{x:20,y:53},{x:9,y:25},{x:16,y:20},{x:30,y:45},{x:39,y:8},{x:46,y:10},{x:37,y:58},{x:40,y:114}],true);
+g.lineStyle(3,0x251b17,1);g.strokePoints([{x:22,y:112},{x:20,y:53},{x:9,y:25},{x:16,y:20},{x:30,y:45},{x:39,y:8},{x:46,y:10},{x:37,y:58},{x:40,y:114}],true);
+g.fillStyle(0x85583b,1);g.fillRect(24,48,7,58);g.fillStyle(0xb47a4d,.82);g.fillRect(26,53,2,48);
+g.lineStyle(5,0x573a2a,1);g.beginPath();g.moveTo(27,65);g.lineTo(12,28);g.moveTo(33,60);g.lineTo(43,18);g.strokePath();
+g.generateTexture("tree_trunk",56,120);g.destroy();
+}
+makeLanternTexture(){
+const g=this.make.graphics({x:0,y:0,add:false});
+g.fillStyle(0x5c3922,1);g.fillRoundedRect(7,8,20,26,5);
+g.lineStyle(2,0x9a6335,1);g.strokeRoundedRect(7,8,20,26,5);
+g.fillStyle(0xffd36e,1);g.fillRoundedRect(11,12,12,17,3);
+g.fillStyle(0xfff0ad,.85);g.fillRect(15,13,3,14);
+g.lineStyle(3,0x80512c,1);g.beginPath();g.arc(17,9,7,Math.PI,0,false);g.strokePath();
+g.generateTexture("lantern",34,42);g.destroy();
+}
+makeScreenAtmosphere(){
+this.skyTint=this.add.rectangle(0,0,this.scale.width,this.scale.height,0x10251d,.15).setOrigin(0).setScrollFactor(0).setDepth(999999);
+this.horizonGlow=this.add.circle(this.scale.width*.7,this.scale.height*.18,180,0xe6b86b,.045).setScrollFactor(0).setDepth(999998);
+}
+resizeAtmosphere(w,h){this.skyTint.setSize(w,h);this.horizonGlow.setPosition(w*.7,h*.18)}
+buildJoystick(){
+this.joyBase=this.add.circle(0,0,63,0x07180f,.42).setStrokeStyle(2,0xb1cf8c,.50).setScrollFactor(0).setDepth(2000000);
+this.joyRing=this.add.circle(0,0,47,0x24452f,.18).setStrokeStyle(1,0x8fb276,.34).setScrollFactor(0).setDepth(2000001);
+this.joyKnob=this.add.circle(0,0,24,0xc2d99a,.9).setStrokeStyle(2,0xf0f0c4,.8).setScrollFactor(0).setDepth(2000002);
+this.layoutJoystick();
+}
+layoutJoystick(){if(!this.joyBase)return;const x=91,y=this.scale.height-91;this.joyBase.setPosition(x,y);this.joyRing.setPosition(x,y);if(!this.joy.active)this.joyKnob.setPosition(x,y)}
+pointerDown(p){
+const dx=p.x-this.joyBase.x,dy=p.y-this.joyBase.y;
+if(p.x<190&&p.y>this.scale.height-180&&Math.hypot(dx,dy)<100){this.beginJoystick(p);return}
+const w=this.cameras.main.getWorldPoint(p.x,p.y);this.target={x:w.x,y:w.y};this.joy.x=this.joy.y=0;
+}
+beginJoystick(p){this.joy.active=true;this.joy.pointerId=p.id;this.target=null;this.moveJoystick(p)}
+moveJoystick(p){
+const dx=p.x-this.joyBase.x,dy=p.y-this.joyBase.y,len=Math.hypot(dx,dy),mag=Math.min(1,len/JOY_RADIUS);
+if(len>0){this.joy.x=dx/len*mag;this.joy.y=dy/len*mag}else{this.joy.x=this.joy.y=0}
+this.joyKnob.setPosition(this.joyBase.x+this.joy.x*JOY_RADIUS,this.joyBase.y+this.joy.y*JOY_RADIUS);
+}
+endJoystick(){this.joy.active=false;this.joy.pointerId=null;this.joy.x=this.joy.y=0;if(this.joyKnob&&this.joyBase)this.joyKnob.setPosition(this.joyBase.x,this.joyBase.y)}
+own(chunk,obj){chunk.objects.push(obj);return obj}
+addFoliage(chunk,id,x,y,height,seed,kind="grass"){
+const key="fol_"+id,tex=this.textures.get(key);if(!tex)return null;
+const src=tex.getSourceImage(),scale=height/src.height;
+const tint=kind==="tree"?pick(TREE_TINTS,hash(seed,8,1)):kind==="bush"?pick(BUSH_TINTS,hash(seed,8,2)):kind==="flower"?pick(FLOWER_TINTS,hash(seed,8,3)):pick(GRASS_TINTS,hash(seed,8,4));
+const s=this.own(chunk,this.add.image(x,y,key).setOrigin(.5,1).setScale(scale).setTint(tint).setRotation((hash(seed,4,1)-.5)*.16).setAlpha(.9+hash(seed,4,2)*.1));
+s.setDepth(y+3);if(kind!=="tree")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});return s;
+}
+addGrassPatch(chunk,u,v,cx,cy,seed){
+const members=3+Math.floor(hash(u,v,seed+10)*3);
+const shadow=this.own(chunk,this.add.ellipse(cx,cy+3,48+members*4,13,0x0a1b0f,.17).setDepth(cy+1));
+for(let j=0;j<members;j++){
+const id=pick(GRASS,hash(u+j,v-j,seed+20));
+const ox=(hash(u+j,v,seed+30)-.5)*27,oy=(hash(u,v+j,seed+31)-.5)*12;
+const h=(j===0?42:27)+hash(u+j,v+j,seed+32)*22;
+this.addFoliage(chunk,id,cx+ox,cy+oy,h,seed+j,"grass");
+}
+if(hash(u,v,seed+40)>.80){
+const flower=pick(FLOWERS,hash(u,v,seed+41));
+this.addFoliage(chunk,flower,cx+(hash(u,v,seed+42)-.5)*30,cy-8+hash(u,v,seed+43)*8,20+hash(u,v,seed+44)*13,seed+45,"flower");
+}
+}
+addBush(chunk,u,v,x,y,seed){
+const count=2+Math.floor(hash(u,v,seed)*3);
+for(let j=0;j<count;j++){
+const id=pick(BUSHES,hash(u+j,v-j,seed+70));
+this.addFoliage(chunk,id,x+(hash(u+j,v,seed+71)-.5)*29,y+(hash(u,v+j,seed+72)-.5)*12,35+hash(u+j,v+j,seed+73)*27,seed+j+80,"bush");
+}
+}
+addTree(chunk,u,v,x,y,seed){
+const nearStart=Math.hypot(u+.5,v+.5)<4.8;
+if(nearStart)return;
+const shade=this.own(chunk,this.add.ellipse(x,y+4,112,29,0x07150d,.24).setDepth(y-1));
+const trunk=this.own(chunk,this.add.image(x,y+7,"tree_trunk").setOrigin(.5,1).setScale(.68+hash(u,v,seed)*.32).setDepth(y));
+const main=pick(TREE_CANOPY,hash(u,v,seed+1));
+this.addFoliage(chunk,main,x,y-7,132+hash(u,v,seed+2)*34,seed+3,"tree").setDepth(y+2);
+for(let j=0;j<5;j++){
+const id=pick(TREE_LEAVES,hash(u+j,v-j,seed+4+j));
+this.addFoliage(chunk,id,x+(hash(u+j,v,seed+10)-.5)*82,y-38+hash(u,v+j,seed+11)*34,44+hash(u+j,v,seed+12)*26,seed+20+j,"tree").setDepth(y+2.2+j*.01);
+}
+}
+makeChunk(cx,cy){
+const chunk={objects:[],swayers:[],cx,cy};
+for(let a=0;a<CHUNK;a++)for(let b=0;b<CHUNK;b++){
+const u=cx*CHUNK+a,v=cy*CHUNK+b,center=iso(u+.5,v+.5);
+const tile=this.own(chunk,this.add.image(center.x,center.y,"ground_"+Math.floor(hash(u,v,9)*6)).setDepth(center.y-10000));
+const density=hash(u,v,18);
+if(density<.94){
+const px=center.x+(hash(u,v,19)-.5)*68,py=center.y+(hash(u,v,20)-.5)*24;
+this.addGrassPatch(chunk,u,v,px,py,21);
+if(hash(u,v,22)>.79)this.addGrassPatch(chunk,u+9,v+5,px+20,py+4,83);
+}
+if(hash(u,v,24)>.85)this.addBush(chunk,u,v,center.x+(hash(u,v,25)-.5)*44,center.y+(hash(u,v,26)-.5)*12,27);
+const treeChance=Math.hypot(u+.5,v+.5)<4.8?.005:.095;
+if(hash(u,v,29)<treeChance)this.addTree(chunk,u,v,center.x+(hash(u,v,30)-.5)*28,center.y+5,31);
+}
+return chunk;
+}
+buildChunkRing(force=false){
+const cx=Math.floor(this.player.u/CHUNK),cy=Math.floor(this.player.v/CHUNK);
+if(!force&&cx===this.lastChunkX&&cy===this.lastChunkY)return;
+this.lastChunkX=cx;this.lastChunkY=cy;
+for(let x=cx-CHUNK_RADIUS;x<=cx+CHUNK_RADIUS;x++)for(let y=cy-CHUNK_RADIUS;y<=cy+CHUNK_RADIUS;y++){
+const key=x+","+y;if(!this.chunks[key])this.chunks[key]=this.makeChunk(x,y);
+}
+for(const key of Object.keys(this.chunks)){
+const c=this.chunks[key];if(Math.abs(c.cx-cx)>CHUNK_RADIUS||Math.abs(c.cy-cy)>CHUNK_RADIUS){
+for(const o of c.objects)o.destroy();delete this.chunks[key];
+}
+}
+this.swayers=[];for(const key of Object.keys(this.chunks))this.swayers.push(...this.chunks[key].swayers);
+}
+update(time,delta){
+const dt=Math.min(delta,34)/1000;this.clock+=dt;
+let wantedX=0,wantedY=0;
+const current=iso(this.player.u,this.player.v);
+if(this.joy.active){wantedX=this.joy.x*MOVE_SPEED;wantedY=this.joy.y*MOVE_SPEED}
+else if(this.target){
+const dx=this.target.x-current.x,dy=this.target.y-current.y,dist=Math.hypot(dx,dy);
+if(dist<10)this.target=null;else{wantedX=dx/dist*MOVE_SPEED;wantedY=dy/dist*MOVE_SPEED}
+}
+const smoothing=1-Math.exp(-16*dt);
+this.player.vx=Phaser.Math.Linear(this.player.vx,wantedX,smoothing);
+this.player.vy=Phaser.Math.Linear(this.player.vy,wantedY,smoothing);
+this.player.u+=(this.player.vx/TILE_W+this.player.vy/TILE_H)*dt;
+this.player.v+=(this.player.vy/TILE_H-this.player.vx/TILE_W)*dt;
+const pos=iso(this.player.u,this.player.v),speed=Math.hypot(this.player.vx,this.player.vy),moving=speed>9;
+this.updateFacing(moving);
+const bob=moving?Math.sin(this.clock*14)*1.4:Math.sin(this.clock*2)*.55;
+this.hero.setPosition(pos.x,pos.y+bob);this.hero.setDepth(pos.y+10);
+this.playerShadow.setPosition(pos.x,pos.y+4).setDepth(pos.y+2);
+this.lanternGlow.setPosition(pos.x+24,pos.y-40).setAlpha(.09+.045*Math.sin(this.clock*3));
+this.lantern.setPosition(pos.x+23,pos.y-38+Math.sin(this.clock*5)*1.2).setDepth(pos.y+12);
+for(const item of this.swayers){
+const d=Math.hypot(item.x-pos.x,item.y-pos.y),bend=d<62?(1-d/62)*.22:0;
+const away=item.x<pos.x?-1:1;
+item.obj.rotation=item.base+Math.sin(this.clock*1.7+item.phase)*item.amp+away*bend;
+}
+this.buildChunkRing();
+}
+updateFacing(moving){
+const ax=Math.abs(this.player.vx),ay=Math.abs(this.player.vy);
+if(moving){
+if(ax>ay*.8)this.direction=this.player.vx<0?1:2;
+else this.direction=this.player.vy<0?3:0;
+const keys=["walk_down","walk_left","walk_right","walk_up"];
+if(this.hero.anims.currentAnim?.key!==keys[this.direction])this.hero.play(keys[this.direction],true);
+}else{
+this.hero.anims.stop();
+this.hero.setFrame(this.direction*4+1);
+}
+}
+}
+const config={
+type:Phaser.AUTO,parent:"game",backgroundColor:"#14271e",
+scale:{mode:Phaser.Scale.RESIZE,width:Math.max(1,window.innerWidth||960),height:Math.max(1,window.innerHeight||540)},
+render:{antialias:false,pixelArt:true,roundPixels:false,resolution:Math.min(2,window.devicePixelRatio||1)},
+input:{activePointers:2},scene:[Meadow],fps:{target:60,forceSetTimeOut:false}
+};
+window.__STILLHOLLOW_GAME=new Phaser.Game(config);
+})();
+</script>
+</body>
+</html>
