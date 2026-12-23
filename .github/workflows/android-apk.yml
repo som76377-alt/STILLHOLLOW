@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  group: stillhollow-phaser-${{ github.head_ref || github.ref_name }}
+  group: stillhollow-phaser-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
