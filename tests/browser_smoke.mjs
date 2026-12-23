@@ -72,16 +72,9 @@ try {
       const chunks = Object.values(scene.chunks);
       const blade = chunks.flatMap(chunk => chunk.grassBlades).find(item => item && Number.isFinite(item.height));
       if (!blade) return { error: "No individual grass blade geometry was generated." };
-      const start = scene.toGrid ? scene.toGrid(blade.x - 10, blade.y) : { u: (blade.x - 10) / 128 + blade.y / 64, v: blade.y / 64 - (blade.x - 10) / 128 };
-      scene.player.u = start.u;
-      scene.player.v = start.v;
-      scene.player.vx = 150;
-      scene.player.vy = 0;
-      await new Promise(resolve => setTimeout(resolve, 280));
+      scene.renderGrassCanvas(chunks.find(chunk => chunk.grassBlades.includes(blade)), scene.clock + 0.1, 0.1, blade.x - 5, blade.y, 1, 0);
       const bentTrail = blade.trail;
-      scene.player.vx = 0;
-      scene.player.vy = 0;
-      await new Promise(resolve => setTimeout(resolve, 420));
+      scene.renderGrassCanvas(chunks.find(chunk => chunk.grassBlades.includes(blade)), scene.clock + 0.6, 0.5, blade.x - 100, blade.y - 100, 0, 0);
       const releasedTrail = blade.trail;
       const canvasCount = chunks.filter(chunk => chunk.grassTexture && chunk.grassImage).length;
       const bladeCount = chunks.reduce((sum, chunk) => sum + chunk.grassBlades.length, 0);
