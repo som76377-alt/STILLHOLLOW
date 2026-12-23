@@ -53,7 +53,7 @@ for(const id of Object.keys(FOLIAGE_DATA))this.load.image("fol_"+id,FOLIAGE_DATA
 this.load.spritesheet("hero",HERO_DATA,{frameWidth:32,frameHeight:50});
 }
 create(){
-this.makeGroundTextures();this.makeGrassClumps();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
+this.makeGroundTextures();this.makeTreeTextures();this.makeLanternTexture();this.makeScreenAtmosphere();
 this.anims.create({key:"walk_down",frames:this.anims.generateFrameNumbers("hero",{start:0,end:3}),frameRate:10,repeat:-1});
 this.anims.create({key:"walk_left",frames:this.anims.generateFrameNumbers("hero",{start:4,end:7}),frameRate:10,repeat:-1});
 this.anims.create({key:"walk_right",frames:this.anims.generateFrameNumbers("hero",{start:8,end:11}),frameRate:10,repeat:-1});
@@ -169,10 +169,10 @@ chunk.swayers.push({obj:s,shadow,x,y,phase:hash(seed,5,1)*6.28,amp:.075+hash(see
 return s;
 }
 addGrassPatch(chunk,u,v,cx,cy,seed){
-const key=pick(this.grassClumpKeys,hash(u,v,seed+10));
-const scale=.82+hash(u,v,seed+11)*.42;
-const clump=this.own(chunk,this.add.image(cx,cy+3,key).setOrigin(.5,1).setScale(scale).setDepth(cy+2).setAlpha(.94));
-chunk.swayers.push({obj:clump,x:cx,y:cy+3,phase:hash(u,v,seed+12)*6.283,amp:.018+hash(u,v,seed+13)*.018,base:0,baseScale:scale,trail:0});
+for(let blade=0;blade<9;blade++){
+const n=seed+blade*17,shade=hash(u+blade,v,n+5);
+chunk.grassBlades.push({x:cx+(hash(u,v,n+1)-.5)*37,y:cy+2+(hash(u,v,n+2)-.5)*9,height:22+hash(u,v,n+3)*28,width:1.5+hash(u,v,n+4)*2.2,phase:hash(u,v,n+6)*6.283,flex:.45+hash(u,v,n+7)*.8,restX:(hash(u,v,n+8)-.5)*.16,root:["#285b36","#32663a","#3b7040"][Math.floor(shade*3)],mid:["#4e873f","#5d9849","#6a9e4d"][Math.floor(hash(u,v,n+9)*3)],tip:["#8fb95a","#a0c96a","#b4c96d"][Math.floor(hash(u,v,n+10)*3)],trail:0});
+}
 if(hash(u,v,seed+40)>.82)this.addFoliage(chunk,pick(FLOWERS,hash(u,v,seed+41)),cx+(hash(u,v,seed+42)-.5)*36,cy-8+hash(u,v,seed+43)*10,20+hash(u,v,seed+44)*13,seed+45,"flower");
 }
 addBush(chunk,u,v,x,y,seed){
@@ -195,7 +195,7 @@ this.addFoliage(chunk,id,x+(hash(u+j,v,seed+10)-.5)*82,y-38+hash(u,v+j,seed+11)*
 }
 }
 makeChunk(cx,cy){
-const chunk={objects:[],swayers:[],cx,cy};
+const chunk={objects:[],swayers:[],grassBlades:[],cx,cy,grassKey:"grass_field_"+cx+"_"+cy,grassLastUpdate:-999};
 for(let a=0;a<CHUNK;a++)for(let b=0;b<CHUNK;b++){
 const u=cx*CHUNK+a,v=cy*CHUNK+b,center=iso(u+.5,v+.5);
 const tile=this.own(chunk,this.add.image(center.x,center.y,"ground_"+Math.floor(hash(u,v,9)*6)).setDepth(center.y-10000));
@@ -209,7 +209,36 @@ if(hash(u,v,24)>.85)this.addBush(chunk,u,v,center.x+(hash(u,v,25)-.5)*44,center.
 const treeChance=Math.hypot(u+.5,v+.5)<4.8?.005:.095;
 if(hash(u,v,29)<treeChance)this.addTree(chunk,u,v,center.x+(hash(u,v,30)-.5)*28,center.y+5,31);
 }
+this.buildGrassCanvas(chunk);
 return chunk;
+}
+buildGrassCanvas(chunk){
+const key=chunk.grassKey,tex=this.textures.createCanvas(key,512,256),center=iso(chunk.cx*CHUNK+CHUNK/2,chunk.cy*CHUNK+CHUNK/2);
+chunk.grassTexture=tex;chunk.grassImage=this.own(chunk,this.add.image(center.x,center.y,key).setOrigin(.5).setScale(2).setDepth(center.y-2).setAlpha(.98));
+chunk.grassBlades.sort((a,b)=>a.y-b.y);this.renderGrassCanvas(chunk,0,0,0,0,0,0,true);
+}
+renderGrassCanvas(chunk,time,dt,playerX,playerY,dirX,dirY,force=false){
+const ctx=chunk.grassTexture.getContext(),center=iso(chunk.cx*CHUNK+CHUNK/2,chunk.cy*CHUNK+CHUNK/2),scale=.5;
+ctx.clearRect(0,0,512,256);
+for(const b of chunk.grassBlades){
+const x=(b.x-(center.x-512))*scale,y=(b.y-(center.y-256))*scale,h=b.height*scale,w=b.width*scale;
+const dx=b.x-playerX,dy=b.y-playerY,d=Math.hypot(dx,dy),contact=d<31?Math.pow(1-d/31,1.35)*Math.min(1,Math.hypot(dirX,dirY)*1.35):0;
+const awayX=d>0?dx/d:dirX,awayY=d>0?dy/d:dirY;
+b.trail=Math.max(b.trail,contact);b.trail*=Math.exp(-dt*(contact>0?2.6:1.55));
+const wave=Math.sin(time*1.22+b.phase+b.x*.006+b.y*.004),gust=.58+.42*Math.sin(time*.39+b.x*.0017-b.y*.0011);
+const windX=(.72*wave+.28*Math.sin(time*.57+b.phase*1.7))*b.flex*gust;
+const windY=.12*Math.sin(time*.83+b.phase)*b.flex;
+const push=(contact*.95+b.trail*.72),leanX=(windX+awayX*push)*h*.64+b.restX*h*.18;
+const leanY=(windY+awayY*push*.16)*h*.34;
+const rootX=x,rootY=y,tipX=x+leanX*scale,tipY=y-h+leanY*scale;
+const midX=x+leanX*scale*.34,midY=y-h*.36+leanY*scale*.24;
+const tip2X=x+leanX*scale*.72,tip2Y=y-h*.77+leanY*scale*.72;
+ctx.fillStyle="rgba(8,20,10,"+(.10+b.width*.012)+")";ctx.beginPath();ctx.ellipse(rootX,rootY+1,w*2.4,1.8,0,0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.moveTo(rootX-w*.48,rootY);ctx.bezierCurveTo(rootX+leanX*scale*.12-w*.55,rootY-h*.28,tip2X-w*.24,tip2Y,tipX,tipY);ctx.bezierCurveTo(tip2X+w*.22,tip2Y+1,rootX+leanX*scale*.25+w*.52,rootY-h*.25,rootX+w*.48,rootY);ctx.closePath();
+const grad=ctx.createLinearGradient(rootX,rootY,tipX,tipY);grad.addColorStop(0,b.root);grad.addColorStop(.52,b.mid);grad.addColorStop(1,b.tip);ctx.fillStyle=grad;ctx.fill();
+ctx.strokeStyle="rgba(218,238,158,.28)";ctx.lineWidth=.45;ctx.beginPath();ctx.moveTo(rootX,rootY);ctx.quadraticCurveTo(midX,midY,tipX,tipY);ctx.stroke();
+}
+chunk.grassTexture.refresh();chunk.grassImage.setDepth(center.y-2);
 }
 buildChunkRing(force=false){
 const cx=Math.floor(this.player.u/CHUNK),cy=Math.floor(this.player.v/CHUNK);
@@ -247,19 +276,10 @@ this.playerShadow.setPosition(pos.x,pos.y+4).setDepth(pos.y+2);
 this.lanternGlow.setPosition(pos.x+24,pos.y-40).setAlpha(.09+.045*Math.sin(this.clock*3));
 this.lantern.setPosition(pos.x+23,pos.y-38+Math.sin(this.clock*5)*1.2).setDepth(pos.y+12);
 const dirX=moving?this.player.vx/speed:0,dirY=moving?this.player.vy/speed:0;
-const wind=Math.sin(this.clock*1.25)+.32*Math.sin(this.clock*.47+1.7);
-const gustWave=.55+.45*Math.sin(this.clock*.31+pos.x*.002+pos.y*.001);
-for(const item of this.swayers){
-const dx=item.x-pos.x,dy=item.y-pos.y,d2=dx*dx+dy*dy;
-if(d2>210*210){item.trail*=Math.exp(-dt*1.7);continue;}
-const d=Math.sqrt(d2),pressure=d<92?(1-d/92)*Math.min(1,speed/100):0;
-item.trail=Math.max(item.trail||0,pressure*.95);item.trail*=Math.exp(-dt*(moving?1.05:1.65));
-const bend=Math.max(pressure*.82,item.trail),gust=wind*item.amp*gustWave;
-const lean=moving?(dirX*.9+dirY*.42)*bend*.95:0;
-item.obj.rotation=item.base+gust+lean+(d<92?(dx/Math.max(1,d))*bend*.16:0);
-item.obj.setPosition(item.x-dirX*bend*4,item.y-dirY*bend*1.5);
-const squash=1-bend*.13;
-item.obj.setScale(item.baseScale*(1+bend*.07),item.baseScale*squash);
+for(const key of Object.keys(this.chunks)){
+const chunk=this.chunks[key],center=iso(chunk.cx*CHUNK+CHUNK/2,chunk.cy*CHUNK+CHUNK/2),distance=Math.hypot(center.x-pos.x,center.y-pos.y);
+const interval=distance<420?0.05:distance<900?0.18:0.42;
+if(this.clock-chunk.grassLastUpdate>=interval){const elapsed=chunk.grassLastUpdate<0?0:Math.min(.5,this.clock-chunk.grassLastUpdate);chunk.grassLastUpdate=this.clock;this.renderGrassCanvas(chunk,this.clock,elapsed,pos.x,pos.y,dirX,dirY);}
 }
 this.buildChunkRing();
 }
