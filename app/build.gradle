@@ -4,6 +4,10 @@ android {
     namespace 'com.stillhollow.game'
     compileSdk 35
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId 'com.stillhollow.game'
         minSdk 23
