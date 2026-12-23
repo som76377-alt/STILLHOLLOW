@@ -159,7 +159,7 @@ s.setDepth(y+3);
 if(kind==="grass"){
 const shadow=this.own(chunk,this.add.ellipse(x,y+1,Math.max(8,scale*src.width*.78),Math.max(3,scale*5),0x07130a,.28).setDepth(y+.2));
 chunk.swayers.push({obj:s,shadow,x,y,phase:hash(seed,5,1)*6.28,amp:.075+hash(seed,5,2)*.055,base:s.rotation,baseScaleX:scale,baseScaleY:scale,bend:0,trail:0});
-}else if(kind!=="tree")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});
+}
 return s;
 }
 addGrassPatch(chunk,u,v,cx,cy,seed){
