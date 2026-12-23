@@ -66,6 +66,34 @@ try {
     };
   });
 
+  if (ready && !pageErrors.length) {
+    const physics = await page.evaluate(async () => {
+      const scene = window.__STILLHOLLOW_GAME.scene.getScene("meadow");
+      const blade = scene.swayers.find(item => item.baseScaleX && item.shadow);
+      if (!blade) return { error: "No interactive grass blades were created." };
+      scene.player.u = blade.x / 128 + blade.y / 64;
+      scene.player.v = blade.y / 64 - blade.x / 128;
+      scene.player.vx = 150;
+      scene.player.vy = 0;
+      await new Promise(resolve => setTimeout(resolve, 240));
+      const bentTrail = blade.trail;
+      const bentScale = blade.obj.scaleY;
+      scene.player.vx = 0;
+      scene.player.vy = 0;
+      await new Promise(resolve => setTimeout(resolve, 280));
+      const releasedTrail = blade.trail;
+      scene.player.u = 0;
+      scene.player.v = 0;
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return { bentTrail, releasedTrail, bentScale, baseScale: blade.baseScaleY };
+    });
+    console.log("Grass interaction diagnostics:", JSON.stringify(physics));
+    if (physics.error) throw new Error(physics.error);
+    if (!(physics.bentTrail > 0.2 && physics.releasedTrail < physics.bentTrail && physics.bentScale < physics.baseScale * 0.99)) {
+      throw new Error("Grass did not bend and recover as expected: " + JSON.stringify(physics));
+    }
+  }
+
   console.log("STILLHOLLOW startup diagnostics:", JSON.stringify(state));
   if (consoleMessages.length) console.log("Browser console:", consoleMessages.join("\\n"));
   if (pageErrors.length) console.log("Browser page errors:", pageErrors.join("\\n"));

@@ -29,6 +29,7 @@ const TILE_W=128,TILE_H=64,HALF_W=64,CHUNK=8,CHUNK_RADIUS=1;
 const MOVE_SPEED=172,JOY_RADIUS=52;
 const FOLIAGE_DATA=__FOLIAGE_DATA__;
 const HERO_DATA="data:image/webp;base64,__HERO_DATA__";
+const GRASS_GROUND_TILES=["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAq0lEQVR4nGNMWOH1n4ECwIQuoKAggVUhsvijay9wG3Bo2wWsBjx4gNAkpyWB2wA5JEliABNJqvEZ8AjJX8QAmHombE5HNwyb4TD1TMiKYArRwwGdjzUW5LQk4ApJ8Q4TNkFcMQFKCyDD8UYjMoC5BEaD0oKdlwGKGiZ0DbgCDNkQrAY8whKA6LahuwgEWJBtQQfItoEMA/HR8wpRYYBsGIjGm5mQAa7YQBYHAOVmVPsyur5zAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAlklEQVR4nGNMWOH1n4ECwESJZpwGPLr2AoUmyYBHSJrktCSIM+ARko0gTXZeBgQ1wvQwUj0QHyF5QUGBSC8gA2TnP3hAYiA+uvaC4dC2C3A2MbHAgqwZZDvMVmJiAMUFclANMFuR/Y/uEmQ+E7JiZD8js9Fdg8xngjFghhByOrprwAaAbIPZCDMIWxTCEhqyIdRPSKQCAMS8TSN7Yq1LAAAAAElFTkSuQmCC"];
 const GRASS=[52,53,54,55,56,57,60,62,63,64,65,66,67,68,69,75];
 const FLOWERS=[61,71,72,73,77,92,93];
 const BUSHES=[84,85,86,87,88,89,90,91,94,95,96,97,98,99,100,101];
@@ -46,6 +47,7 @@ const pick=(list,n)=>list[Math.min(list.length-1,Math.floor(n*list.length))];
 class Meadow extends Phaser.Scene{
 constructor(){super("meadow");this.chunks={};this.swayers=[];this.target=null;this.joy={x:0,y:0,active:false,pointerId:null};this.clock=0;this.direction=0;this.lastChunkX=99999;this.lastChunkY=99999}
 preload(){
+this.load.image("ground_grass_a",GRASS_GROUND_TILES[0]);this.load.image("ground_grass_b",GRASS_GROUND_TILES[1]);
 this.load.on("loaderror",file=>window.__showBootError("Could not load game asset: "+(file.key||file.src||"unknown")));
 for(const id of Object.keys(FOLIAGE_DATA))this.load.image("fol_"+id,FOLIAGE_DATA[id]);
 this.load.spritesheet("hero",HERO_DATA,{frameWidth:32,frameHeight:50});
@@ -77,16 +79,15 @@ const boot=document.getElementById("boot");if(boot)boot.remove();
 }
 zoomFor(w,h){return Phaser.Math.Clamp(Math.min(w/980,h/560)*1.22,.72,1.08)}
 makeGroundTextures(){
-const g=this.make.graphics({x:0,y:0,add:false});
-const palette=[0x397d4e,0x3b8050,0x428654,0x347549,0x478b56,0x3d7a4a];
-for(let k=0;k<palette.length;k++){
-g.clear();g.fillStyle(palette[k],1);
-g.fillPoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);
-g.lineStyle(1.5,0x1e5438,.42);g.strokePoints([{x:64,y:0},{x:128,y:32},{x:64,y:64},{x:0,y:32}],true);
-for(let i=0;i<24;i++){const x=7+hash(i,k,4)*114,y=4+hash(i,k,5)*55;g.fillStyle([0x8ebd67,0x255d3c,0x6ca75a,0x91b75d][i%4],.12+hash(i,k,6)*.18);g.fillCircle(x,y,1+hash(i,k,7)*1.8)}
-g.generateTexture("ground_"+k,TILE_W,TILE_H);
+const sources=[this.textures.get("ground_grass_a").getSourceImage(),this.textures.get("ground_grass_b").getSourceImage()];
+const tints=[null,0xefffdc,0xe4f3d5,0xd9edce,0xf2f0cf,0xd7e8c7];
+for(let k=0;k<6;k++){
+const tex=this.textures.createCanvas("ground_"+k,TILE_W,TILE_H),ctx=tex.getContext();
+ctx.clearRect(0,0,TILE_W,TILE_H);ctx.save();ctx.beginPath();ctx.moveTo(64,0);ctx.lineTo(128,32);ctx.lineTo(64,64);ctx.lineTo(0,32);ctx.closePath();ctx.clip();
+ctx.imageSmoothingEnabled=false;ctx.fillStyle=ctx.createPattern(sources[k%2],"repeat");ctx.fillRect(0,0,TILE_W,TILE_H);
+if(tints[k]){ctx.globalCompositeOperation="soft-light";ctx.globalAlpha=.18;ctx.fillStyle="#"+tints[k].toString(16).padStart(6,"0");ctx.fillRect(0,0,TILE_W,TILE_H);}
+ctx.restore();ctx.strokeStyle="rgba(20,58,35,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(64,.5);ctx.lineTo(127.5,32);ctx.lineTo(64,63.5);ctx.lineTo(.5,32);ctx.closePath();ctx.stroke();tex.refresh();
 }
-g.destroy();
 }
 makeTreeTextures(){
 const g=this.make.graphics({x:0,y:0,add:false});
@@ -135,21 +136,22 @@ const key="fol_"+id,tex=this.textures.get(key);if(!tex)return null;
 const src=tex.getSourceImage(),scale=height/src.height;
 const tint=kind==="tree"?pick(TREE_TINTS,hash(seed,8,1)):kind==="bush"?pick(BUSH_TINTS,hash(seed,8,2)):kind==="flower"?pick(FLOWER_TINTS,hash(seed,8,3)):pick(GRASS_TINTS,hash(seed,8,4));
 const s=this.own(chunk,this.add.image(x,y,key).setOrigin(.5,1).setScale(scale).setTint(tint).setRotation((hash(seed,4,1)-.5)*.16).setAlpha(.9+hash(seed,4,2)*.1));
-s.setDepth(y+3);if(kind!=="tree")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});return s;
+s.setDepth(y+3);
+if(kind==="grass"){
+const shadow=this.own(chunk,this.add.ellipse(x,y+1,Math.max(8,scale*src.width*.78),Math.max(3,scale*5),0x07130a,.28).setDepth(y+.2));
+chunk.swayers.push({obj:s,shadow,x,y,phase:hash(seed,5,1)*6.28,amp:.075+hash(seed,5,2)*.055,base:s.rotation,baseScaleX:scale,baseScaleY:scale,bend:0,trail:0});
+}else if(kind!=="tree")chunk.swayers.push({obj:s,x,y,phase:hash(seed,5,1)*6.28,amp:.035+hash(seed,5,2)*.035,base:s.rotation});
+return s;
 }
 addGrassPatch(chunk,u,v,cx,cy,seed){
-const members=3+Math.floor(hash(u,v,seed+10)*3);
-const shadow=this.own(chunk,this.add.ellipse(cx,cy+3,48+members*4,13,0x0a1b0f,.17).setDepth(cy+1));
+const members=5+Math.floor(hash(u,v,seed+10)*4);
+this.own(chunk,this.add.ellipse(cx,cy+4,60+members*5,18,0x07140b,.27).setDepth(cy+1));
 for(let j=0;j<members;j++){
-const id=pick(GRASS,hash(u+j,v-j,seed+20));
-const ox=(hash(u+j,v,seed+30)-.5)*27,oy=(hash(u,v+j,seed+31)-.5)*12;
-const h=(j===0?42:27)+hash(u+j,v+j,seed+32)*22;
+const id=pick(GRASS,hash(u+j,v-j,seed+20)),ox=(hash(u+j,v,seed+30)-.5)*46,oy=(hash(u,v+j,seed+31)-.5)*19;
+const h=(j===0?48:32)+hash(u+j,v+j,seed+32)*26;
 this.addFoliage(chunk,id,cx+ox,cy+oy,h,seed+j,"grass");
 }
-if(hash(u,v,seed+40)>.80){
-const flower=pick(FLOWERS,hash(u,v,seed+41));
-this.addFoliage(chunk,flower,cx+(hash(u,v,seed+42)-.5)*30,cy-8+hash(u,v,seed+43)*8,20+hash(u,v,seed+44)*13,seed+45,"flower");
-}
+if(hash(u,v,seed+40)>.70)this.addFoliage(chunk,pick(FLOWERS,hash(u,v,seed+41)),cx+(hash(u,v,seed+42)-.5)*36,cy-8+hash(u,v,seed+43)*10,20+hash(u,v,seed+44)*13,seed+45,"flower");
 }
 addBush(chunk,u,v,x,y,seed){
 const count=2+Math.floor(hash(u,v,seed)*3);
@@ -176,10 +178,10 @@ for(let a=0;a<CHUNK;a++)for(let b=0;b<CHUNK;b++){
 const u=cx*CHUNK+a,v=cy*CHUNK+b,center=iso(u+.5,v+.5);
 const tile=this.own(chunk,this.add.image(center.x,center.y,"ground_"+Math.floor(hash(u,v,9)*6)).setDepth(center.y-10000));
 const density=hash(u,v,18);
-if(density<.94){
+if(density<1.0){
 const px=center.x+(hash(u,v,19)-.5)*68,py=center.y+(hash(u,v,20)-.5)*24;
 this.addGrassPatch(chunk,u,v,px,py,21);
-if(hash(u,v,22)>.79)this.addGrassPatch(chunk,u+9,v+5,px+20,py+4,83);
+if(hash(u,v,22)>.24)this.addGrassPatch(chunk,u+9,v+5,px+(hash(u,v,23)-.5)*56,py+(hash(u,v,27)-.5)*22,83);
 }
 if(hash(u,v,24)>.85)this.addBush(chunk,u,v,center.x+(hash(u,v,25)-.5)*44,center.y+(hash(u,v,26)-.5)*12,27);
 const treeChance=Math.hypot(u+.5,v+.5)<4.8?.005:.095;
@@ -223,9 +225,13 @@ this.playerShadow.setPosition(pos.x,pos.y+4).setDepth(pos.y+2);
 this.lanternGlow.setPosition(pos.x+24,pos.y-40).setAlpha(.09+.045*Math.sin(this.clock*3));
 this.lantern.setPosition(pos.x+23,pos.y-38+Math.sin(this.clock*5)*1.2).setDepth(pos.y+12);
 for(const item of this.swayers){
-const d=Math.hypot(item.x-pos.x,item.y-pos.y),bend=d<62?(1-d/62)*.22:0;
-const away=item.x<pos.x?-1:1;
-item.obj.rotation=item.base+Math.sin(this.clock*1.7+item.phase)*item.amp+away*bend;
+const dx=item.x-pos.x,dy=item.y-pos.y,d=Math.hypot(dx,dy),pressure=d<104?(1-d/104)*Math.min(1,speed/105):0;
+const dirX=moving?this.player.vx/speed:0,dirY=moving?this.player.vy/speed:0;
+item.trail=Math.max(item.trail||0,pressure*.92);item.trail*=Math.exp(-dt*(moving?1.15:1.9));
+const bend=Math.max(pressure*.82,item.trail),gust=Math.sin(this.clock*1.75+item.phase)*item.amp;
+const lean=moving?(dirX*.92+dirY*.42)*bend*1.12:0;
+item.obj.rotation=item.base+gust+lean+(d<104?(dx/Math.max(1,d))*bend*.22:0);
+if(item.baseScaleX){item.obj.setPosition(item.x-dirX*bend*5,item.y-dirY*bend*2);item.obj.setScale(item.baseScaleX*(1+bend*.10),item.baseScaleY*(1-bend*.16));if(item.shadow){item.shadow.setPosition(item.x-dirX*bend*5,item.y+1).setScale(1+bend*.28,1+bend*.18).setAlpha(.22+bend*.19);}}
 }
 this.buildChunkRing();
 }
