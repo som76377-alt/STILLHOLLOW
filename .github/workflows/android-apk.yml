@@ -3,7 +3,7 @@ on:
   push:
     branches: [fix/phaser-loading-blank-screen, feature/dense-living-meadow, feature/optimized-living-meadow, feature/individual-blade-meadow]
   pull_request:
-    branches: [main]
+    branches: [main, feature/optimized-living-meadow]
   workflow_dispatch:
 concurrency:
   group: stillhollow-phaser-${{ github.sha }}
