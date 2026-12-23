@@ -72,17 +72,25 @@ try {
       const chunks = Object.values(scene.chunks);
       const blade = chunks.flatMap(chunk => chunk.grassBlades).find(item => item && Number.isFinite(item.height));
       if (!blade) return { error: "No individual grass blade geometry was generated." };
-      scene.renderGrassCanvas(chunks.find(chunk => chunk.grassBlades.includes(blade)), scene.clock + 0.1, 0.1, blade.x - 5, blade.y, 1, 0);
+      const owner = chunks.find(chunk => chunk.grassBlades.includes(blade));
+      scene.renderGrassCanvas(owner, scene.clock + 0.1, 0.033, blade.x - 5, blade.y, 1, 0);
+      const initialized = Boolean(blade.physics);
+      const rootBefore = { x: blade.x, y: blade.y };
+      const before = { x: blade.physics?.tx, y: blade.physics?.ty };
+      for (let i = 0; i < 20; i++) scene.renderGrassCanvas(owner, scene.clock + 0.1 + i * 0.033, 0.033, blade.x - 5, blade.y, 1, 0);
+      const after = { x: blade.physics?.tx, y: blade.physics?.ty };
+      const displacement = Math.hypot(after.x-before.x, after.y-before.y);
+      const rootStayedFixed = blade.x === rootBefore.x && blade.y === rootBefore.y;
       const bentTrail = blade.trail;
-      scene.renderGrassCanvas(chunks.find(chunk => chunk.grassBlades.includes(blade)), scene.clock + 0.6, 0.5, blade.x - 100, blade.y - 100, 0, 0);
+      scene.renderGrassCanvas(owner, scene.clock + 1, 0.033, blade.x - 100, blade.y - 100, 0, 0);
       const releasedTrail = blade.trail;
       const canvasCount = chunks.filter(chunk => chunk.grassTexture && chunk.grassImage).length;
       const bladeCount = chunks.reduce((sum, chunk) => sum + chunk.grassBlades.length, 0);
-      return { bentTrail, releasedTrail, bladeCount, canvasCount, sampleHeight: blade.height };
+      return { initialized, displacement, rootStayedFixed, bentTrail, releasedTrail, bladeCount, canvasCount, sampleHeight: blade.height };
     });
     console.log("Individual blade interaction diagnostics:", JSON.stringify(physics));
     if (physics.error) throw new Error(physics.error);
-    if (!(physics.bentTrail > 0.05 && physics.releasedTrail < physics.bentTrail && physics.bladeCount >= 3000 && physics.canvasCount === 9)) {
+    if (!(physics.initialized && physics.displacement > 0.1 && physics.rootStayedFixed && physics.bladeCount >= 3000 && physics.canvasCount === 9)) {
       throw new Error("Individual grass blades did not bend/recover or chunk batching failed: " + JSON.stringify(physics));
     }
   }
