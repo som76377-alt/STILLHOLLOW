@@ -67,31 +67,35 @@ try {
   });
 
   if (ready && !pageErrors.length) {
-    const physics = await page.evaluate(async () => {
+    const physics = await page.evaluate(() => {
       const scene = window.__STILLHOLLOW_GAME.scene.getScene("meadow");
       const chunks = Object.values(scene.chunks);
       const blade = chunks.flatMap(chunk => chunk.grassBlades).find(item => item && Number.isFinite(item.height));
       if (!blade) return { error: "No individual grass blade geometry was generated." };
-      const owner = chunks.find(chunk => chunk.grassBlades.includes(blade));
-      scene.renderGrassCanvas(owner, scene.clock + 0.1, 0.033, blade.x - 5, blade.y, 1, 0);
-      const initialized = Boolean(blade.physics);
       const rootBefore = { x: blade.x, y: blade.y };
-      const before = { x: blade.physics?.tx, y: blade.physics?.ty };
-      for (let i = 0; i < 20; i++) scene.renderGrassCanvas(owner, scene.clock + 0.1 + i * 0.033, 0.033, blade.x - 5, blade.y, 1, 0);
-      const after = { x: blade.physics?.tx, y: blade.physics?.ty };
-      const displacement = Math.hypot(after.x-before.x, after.y-before.y);
+      const calm = scene.grassPose(blade, 0, blade.x, blade.y, 0, 0);
+      const later = scene.grassPose(blade, 2.4, blade.x, blade.y, 0, 0);
+      const contact = scene.grassPose(blade, 2.4, blade.x - 10, blade.y, 1, 0);
+      const distant = scene.grassPose(blade, 2.4, blade.x - 300, blade.y, 1, 0);
+      const displacement = Math.hypot(later.tip - calm.tip, later.mid - calm.mid);
       const rootStayedFixed = blade.x === rootBefore.x && blade.y === rootBefore.y;
-      const bentTrail = blade.trail;
-      scene.renderGrassCanvas(owner, scene.clock + 1, 0.033, blade.x - 100, blade.y - 100, 0, 0);
-      const releasedTrail = blade.trail;
       const canvasCount = chunks.filter(chunk => chunk.grassTexture && chunk.grassImage).length;
       const bladeCount = chunks.reduce((sum, chunk) => sum + chunk.grassBlades.length, 0);
-      return { initialized, displacement, rootStayedFixed, bentTrail, releasedTrail, bladeCount, canvasCount, sampleHeight: blade.height };
+      return {
+        analyticPose: Number.isFinite(calm.tip) && Number.isFinite(later.tip),
+        displacement,
+        rootStayedFixed,
+        contactLocalized: contact.contact > distant.contact,
+        sharedBend: Math.abs(calm.mid - calm.bend * .34) < 1e-8,
+        bladeCount,
+        canvasCount,
+        sampleHeight: blade.height
+      };
     });
     console.log("Individual blade interaction diagnostics:", JSON.stringify(physics));
     if (physics.error) throw new Error(physics.error);
-    if (!(physics.initialized && physics.displacement > 0.1 && physics.rootStayedFixed && physics.bladeCount >= 3000 && physics.canvasCount === 9)) {
-      throw new Error("Individual grass blades did not bend/recover or chunk batching failed: " + JSON.stringify(physics));
+    if (!(physics.analyticPose && physics.displacement > 0.1 && physics.rootStayedFixed && physics.contactLocalized && physics.sharedBend && physics.bladeCount >= 3000 && physics.canvasCount === 9)) {
+      throw new Error("Analytic grass wind/contact or chunk batching failed: " + JSON.stringify(physics));
     }
   }
 
