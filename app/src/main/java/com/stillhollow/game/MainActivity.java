@@ -3,6 +3,8 @@ package com.stillhollow.game;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.ConsoleMessage;
+import android.util.Log;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -22,22 +24,25 @@ public final class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF172B23);
+        webView.setBackgroundColor(0xFF14271E);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage message) {
+                Log.e("STILLHOLLOW_WEB", message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+                return true;
+            }
+        });
         setContentView(webView);
-        if (state == null) webView.loadUrl("file:///android_asset/index.html");
-        else webView.restoreState(state);
-    }
-
-    @Override protected void onSaveInstanceState(Bundle out) {
-        if (webView != null) webView.saveState(out);
-        super.onSaveInstanceState(out);
+        // This is a single-screen game, not a browser. Always load the packaged game
+        // from disk; restoring a stale/blank WebView history can restore a black screen.
+        webView.loadUrl("file:///android_asset/index.html");
     }
 
     @Override public void onBackPressed() {
