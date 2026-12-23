@@ -221,17 +221,34 @@ simulateGrassBlade(b,dt,time,playerX,playerY,dirX,dirY){
 const h=b.height,seg=h/3,rootX=b.x,rootY=b.y;
 if(!b.physics){b.physics={mx:rootX+b.restX*h*.16,my:rootY-seg,tx:rootX+b.restX*h*.3,ty:rootY-seg*2,pmx:rootX+b.restX*h*.16,pmy:rootY-seg,ptx:rootX+b.restX*h*.3,pty:rootY-seg*2};}
 const p=b.physics,steps=Math.max(1,Math.min(3,Math.ceil(dt/.0167))),step=dt/steps;
+const moving=Math.hypot(dirX,dirY)>.12;
+const dx=rootX-playerX,dy=rootY-playerY;
+let contact=0,pushX=0,pushY=0;
+if(moving){
+const along=dx*dirX+dy*dirY,side=dx*(-dirY)+dy*dirX;
+const front=along>=-17&&along<=25,across=Math.abs(side)/13;
+if(front&&across<1){
+const alongFade=1-Math.max(0,Math.abs(along-3)-4)/25;
+contact=Math.pow(Math.max(0,1-across*across),1.5)*Phaser.Math.Clamp(alongFade,0,1);
+pushX=dirX;pushY=dirY;
+}
+}
+// A shared, slowly travelling breeze. Position changes the arrival time of each gust;
+// per-blade phase only adds a small amount of natural variation.
+const travel=(rootX*.006+rootY*.003);
+const broad=Math.sin(time*.62-travel);
+const gust=Math.pow(.5+.5*Math.sin(time*.19-travel*.42+1.1),1.7);
+const detail=Math.sin(time*1.17-travel*.78+b.phase*.22)*.10;
+const windX=(.48+broad*.25+gust*.42+detail)*b.flex;
+const windY=(Math.sin(time*.48-travel*.55)*.045)*b.flex;
 for(let k=0;k<steps;k++){
-const windX=(.9*Math.sin(time*1.1+b.phase+b.x*.004+b.y*.002)+.42*Math.sin(time*.43+b.phase*1.7+b.y*.001))*b.flex;
-const windY=.08*Math.sin(time*.72+b.phase*.8),dx=rootX-playerX,dy=rootY-playerY,d=Math.hypot(dx,dy);
-const contact=d<24?Math.pow(1-d/24,1.7):0,awayX=d>0?dx/d:dirX,awayY=d>0?dy/d:dirY;
-const push=contact*(Math.hypot(dirX,dirY)>.12?1:.22),damp=.986;
+const damp=Math.pow(.982,step*60);
 let vx=(p.mx-p.pmx)*damp,vy=(p.my-p.pmy)*damp;p.pmx=p.mx;p.pmy=p.my;
-p.mx+=vx+windX*seg*2.8*step*step+awayX*push*seg*13*step*step;
-p.my+=vy+windY*seg*1.8*step*step+awayY*push*seg*4*step*step+9*step*step;
+p.mx+=vx+windX*seg*2.4*step*step+pushX*contact*seg*13*step*step;
+p.my+=vy+windY*seg*1.8*step*step+pushY*contact*seg*13*step*step+7*step*step;
 vx=(p.tx-p.ptx)*damp;vy=(p.ty-p.pty)*damp;p.ptx=p.tx;p.pty=p.ty;
-p.tx+=vx+windX*seg*5.2*step*step+awayX*push*seg*24*step*step;
-p.ty+=vy+windY*seg*3.4*step*step+awayY*push*seg*7*step*step+12*step*step;
+p.tx+=vx+windX*seg*4.8*step*step+pushX*contact*seg*29*step*step;
+p.ty+=vy+windY*seg*3.2*step*step+pushY*contact*seg*29*step*step+10*step*step;
 for(let it=0;it<5;it++){
 let ax=p.mx-rootX,ay=p.my-(rootY-seg),al=Math.hypot(ax,ay)||1,err=(al-seg)/al;
 p.mx-=ax*err*.52;p.my-=ay*err*.52;
@@ -249,7 +266,7 @@ const x=(b.x-(center.x-512))*scale,y=(b.y-(center.y-256))*scale,h=b.height*scale
 if(physical&&dt>0)this.simulateGrassBlade(b,Math.min(dt,.06),time,playerX,playerY,dirX,dirY);
 const p=b.physics;let midX,midY,tipX,tipY;
 if(p&&physical){midX=(p.mx-(center.x-512))*scale;midY=(p.my-(center.y-256))*scale;tipX=(p.tx-(center.x-512))*scale;tipY=(p.ty-(center.y-256))*scale;}
-else{const wave=Math.sin(time*.9+b.phase+b.x*.003+b.y*.002),gust=.55+.45*Math.sin(time*.31+b.x*.001-b.y*.001),lean=(wave*.72+Math.sin(time*.51+b.phase*1.6)*.28)*b.flex*gust*h*.62;midX=x+lean*.34;midY=y-h*.36;tipX=x+lean;tipY=y-h;}
+else{const travel=b.x*.006+b.y*.003,breeze=.48+Math.sin(time*.62-travel)*.25+Math.pow(.5+.5*Math.sin(time*.19-travel*.42+1.1),1.7)*.42+Math.sin(time*1.17-travel*.78+b.phase*.22)*.10,lean=breeze*b.flex*h*.48;midX=x+lean*.32;midY=y-h*.36;tipX=x+lean;tipY=y-h;}
 ctx.fillStyle="rgba(8,20,10,"+(.12+b.width*.012)+")";ctx.beginPath();ctx.ellipse(x,y+1,w*2.4,1.8,0,0,Math.PI*2);ctx.fill();
 ctx.beginPath();ctx.moveTo(x-w*.48,y);ctx.quadraticCurveTo(midX-w*.48,midY,tipX,tipY);ctx.quadraticCurveTo(midX+w*.48,midY+1,x+w*.48,y);ctx.closePath();
 const grad=ctx.createLinearGradient(x,y,tipX,tipY);grad.addColorStop(0,b.root);grad.addColorStop(.52,b.mid);grad.addColorStop(1,b.tip);ctx.fillStyle=grad;ctx.fill();
