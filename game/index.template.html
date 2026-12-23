@@ -103,7 +103,13 @@ if(!src)continue;
 const h=24+hash(variant,blade,303)*25,w=8+hash(variant,blade,304)*7;
 const x=44+(hash(variant,blade,305)-.5)*37,y=49+(hash(variant,blade,306)-.5)*7;
 ctx.save();ctx.translate(x,y);ctx.rotate((r-.5)*.72);ctx.globalAlpha=.78+hash(variant,blade,307)*.22;
-ctx.drawImage(src,-w/2,-h,w,h);ctx.restore();
+ctx.drawImage(src,-w/2,-h,w,h);
+ctx.globalCompositeOperation="source-atop";
+const gradient=ctx.createLinearGradient(0,-h,0,0);
+const top=pick(["#a0c96a","#8fbd5e","#b4c96d","#82b65b"],hash(variant,blade,308));
+gradient.addColorStop(0,top);gradient.addColorStop(.42,"#5d9849");gradient.addColorStop(1,"#285b36");
+ctx.globalAlpha=.92;ctx.fillStyle=gradient;ctx.fillRect(-w/2,-h,w,h);
+ctx.globalCompositeOperation="source-over";ctx.restore();
 }
 tex.refresh();this.grassClumpKeys.push(key);
 }
